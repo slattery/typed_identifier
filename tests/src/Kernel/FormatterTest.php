@@ -112,7 +112,8 @@ class FormatterTest extends TypedIdentifierTestBase {
           'node' => $node,
         ],
       ];
-      return preg_replace('/\s+/', ' ', trim(strip_tags((string) $this->container->get('renderer')->renderInIsolation($build))));
+      $html = (string) $this->container->get('renderer')->renderInIsolation($build);
+      return implode(' ', preg_split('/\s+/', strip_tags($html), -1, PREG_SPLIT_NO_EMPTY));
     };
     $this->assertSame('Identifiers xyz14', $render("{{ field|pluck_types('netid') }}"));
     $this->assertSame('Identifiers https://doi.org/10.1234/x xyz14', $render("{{ field|pluck_types(['netid', 'doi']) }}"));

@@ -129,11 +129,11 @@ class TypedIdentifierEntityMatch extends ArgumentPluginBase {
     $form['usage_info'] = [
       '#type' => 'markup',
       '#markup' => '<div class="messages messages--info">' .
-      '<strong>' . $this->t('Typical Usage:') . '</strong><br>' .
-      $this->t('When providing default value:') . '<ul>' .
-      '<li>' . $this->t('Select "Content ID from URL" to use the node being viewed') . '</li>' .
-      '<li>' . $this->t('Or select "Raw value from URL" and use path like /research-outputs/%node') . '</li>' .
-      '</ul></div>',
+        '<strong>' . $this->t('Typical Usage:') . '</strong><br>' .
+        $this->t('When providing default value:') . '<ul>' .
+        '<li>' . $this->t('Select "Content ID from URL" to use the node being viewed') . '</li>' .
+        '<li>' . $this->t('Or select "Raw value from URL" and use path like /research-outputs/%node') . '</li>' .
+        '</ul></div>',
     ];
   }
 

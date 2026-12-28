@@ -84,8 +84,8 @@ class TypedIdentifierWidget extends WidgetBase {
     $settings = $this->fieldDefinition->getSettings();
     $options = $this->identifierTypeManager->getOptions();
 
-    // All types are in the setting, those that are not allowed with the value 0.
-    // If none is selected, all are allowed.
+    // The setting has all types, with the value 0 for those not allowed. If
+    // none is selected, all are allowed.
     $allowed_types = array_filter($settings['allowed_identifier_types'] ?? []);
     if ($allowed_types) {
       $options = array_intersect_key($options, array_flip($allowed_types));

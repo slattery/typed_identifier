@@ -22,7 +22,10 @@ class FormTest extends TypedIdentifierTestBase {
    */
   protected function widget(array $identifiers = []): array {
     $this->container->get('entity_display.repository')->getFormDisplay('node', 'output')
-      ->setComponent('field_output_ids', ['type' => 'typed_identifier_widget', 'settings' => ['placeholder_itemvalue' => 'Enter an ID']])
+      ->setComponent('field_output_ids', [
+        'type' => 'typed_identifier_widget',
+        'settings' => ['placeholder_itemvalue' => 'Enter an ID'],
+      ])
       ->save();
     $node = $identifiers ? $this->createNode('output', 'Output', $identifiers) : $this->newNode('output', 'Output');
     return $this->container->get('entity.form_builder')->getForm($node)['field_output_ids']['widget'];
@@ -54,8 +57,10 @@ class FormTest extends TypedIdentifierTestBase {
    */
   public function testWidgetValues(): void {
     $widget = $this->widget([['doi', 'https://doi.org/10.1234/x'], ['generic:arxiv', '1']]);
-    $this->assertSame(['doi', '10.1234/x'], [$widget[0]['itemtype']['#default_value'], $widget[0]['itemvalue']['#default_value']]);
-    $this->assertSame(['generic:arxiv', '1'], [$widget[1]['itemtype']['#default_value'], $widget[1]['itemvalue']['#default_value']]);
+    $this->assertSame('doi', $widget[0]['itemtype']['#default_value']);
+    $this->assertSame('10.1234/x', $widget[0]['itemvalue']['#default_value']);
+    $this->assertSame('generic:arxiv', $widget[1]['itemtype']['#default_value']);
+    $this->assertSame('1', $widget[1]['itemvalue']['#default_value']);
     // The key is stored as "custom-id-1".
     $widget = $this->widget([['generic:custom_id_1', '1']]);
     $this->assertSame('generic:custom_id_1', $widget[0]['itemtype']['#default_value']);

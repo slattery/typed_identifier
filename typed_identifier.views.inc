@@ -79,9 +79,9 @@ function typed_identifier_field_views_data(FieldStorageConfigInterface $field_st
         'id' => 'typed_identifier_relationship',
         'field_name' => $field_name,
         // Set base to node_field_data as the default target.
-        // This will be dynamically updated in init() based on user configuration.
+        // The plugin updates it in init(), based on its options.
         'base' => 'node_field_data',
-        // base field points to the SOURCE field, not target.
+        // Base field points to the SOURCE field, not target.
         // This is what $this->realField will be set to.
         'base field' => $field_name,
         'entity type' => 'node',

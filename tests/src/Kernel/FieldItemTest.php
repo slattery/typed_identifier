@@ -40,7 +40,14 @@ class FieldItemTest extends TypedIdentifierTestBase {
    */
   public function testNormalization(): void {
     $expected = ['doi', '10.1234/AbC', 'doi:10.1234/abc'];
-    foreach (['10.1234/AbC', 'doi:10.1234/AbC', 'DOI:10.1234/AbC', 'https://doi.org/10.1234/AbC', 'http://doi.org/10.1234/AbC'] as $value) {
+    $values = [
+      '10.1234/AbC',
+      'doi:10.1234/AbC',
+      'DOI:10.1234/AbC',
+      'https://doi.org/10.1234/AbC',
+      'http://doi.org/10.1234/AbC',
+    ];
+    foreach ($values as $value) {
       $this->assertSame([], $this->messages([['doi', $value]]), $value);
       $this->assertSame($expected, $this->store('doi', $value), $value);
     }
@@ -71,8 +78,10 @@ class FieldItemTest extends TypedIdentifierTestBase {
     $this->assertSame([], $this->messages([['generic:arxiv', 'anything']]));
     $this->assertSame(['The value "nope" is not a valid orcid identifier.'], $this->messages([['orcid', 'nope']]));
     $this->assertSame(['Unknown identifier type: unknown'], $this->messages([['unknown', '1']]));
-    $this->assertContains('The identifier value cannot be empty when an identifier type is selected.', $this->messages([['doi', '']]));
-    $this->assertContains('The identifier type cannot be empty when an identifier value is provided.', $this->messages([['', '1']]));
+    $no_value = 'The identifier value cannot be empty when an identifier type is selected.';
+    $this->assertContains($no_value, $this->messages([['doi', '']]));
+    $no_type = 'The identifier type cannot be empty when an identifier value is provided.';
+    $this->assertContains($no_type, $this->messages([['', '1']]));
   }
 
   /**
@@ -99,7 +108,21 @@ class FieldItemTest extends TypedIdentifierTestBase {
     }
     $ids = array_keys($this->container->get('plugin.manager.typed_identifier.identifier_type')->getDefinitions());
     sort($ids);
-    $this->assertSame(['doi', 'generic', 'isbn', 'issn', 'netid', 'openalex', 'orcid', 'pmid', 'researcherid', 'scopus', 'upi', 'url', 'urn'], $ids);
+    $this->assertSame([
+      'doi',
+      'generic',
+      'isbn',
+      'issn',
+      'netid',
+      'openalex',
+      'orcid',
+      'pmid',
+      'researcherid',
+      'scopus',
+      'upi',
+      'url',
+      'urn',
+    ], $ids);
   }
 
   /**

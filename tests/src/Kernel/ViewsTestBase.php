@@ -40,7 +40,11 @@ abstract class ViewsTestBase extends TypedIdentifierTestBase {
       'Eve' => $this->createNode('profile', 'Eve', [['orcid', self::ORCID_EVE]], ['status' => NodeInterface::NOT_PUBLISHED]),
     ];
     $this->createNode('output', 'By Ann', [['orcid', self::ORCID_ANN], ['doi', '10.1234/ann']]);
-    $this->createNode('output', 'By Ann and Bob', [['orcid', self::ORCID_ANN], ['orcid', self::ORCID_BOB], ['netid', 'ann1']]);
+    $this->createNode('output', 'By Ann and Bob', [
+      ['orcid', self::ORCID_ANN],
+      ['orcid', self::ORCID_BOB],
+      ['netid', 'ann1'],
+    ]);
     $this->createNode('output', 'By Eve', [['orcid', self::ORCID_EVE]]);
     $this->createNode('output', 'By nobody', [['doi', '10.1234/none']]);
   }
@@ -66,7 +70,12 @@ abstract class ViewsTestBase extends TypedIdentifierTestBase {
       'plugin_id' => 'bundle',
       'value' => ['output' => 'output'],
     ];
-    $handlers['sorts']['nid'] = ['id' => 'nid', 'table' => 'node_field_data', 'field' => 'nid', 'plugin_id' => 'standard'];
+    $handlers['sorts']['nid'] = [
+      'id' => 'nid',
+      'table' => 'node_field_data',
+      'field' => 'nid',
+      'plugin_id' => 'standard',
+    ];
     return View::create([
       'id' => 'test',
       'label' => 'Test',
@@ -80,7 +89,12 @@ abstract class ViewsTestBase extends TypedIdentifierTestBase {
           'position' => 0,
           'display_options' => $handlers + [
             'fields' => [
-              'title' => ['id' => 'title', 'table' => 'node_field_data', 'field' => 'title', 'plugin_id' => 'field'],
+              'title' => [
+                'id' => 'title',
+                'table' => 'node_field_data',
+                'field' => 'title',
+                'plugin_id' => 'field',
+              ],
             ],
           ],
         ],

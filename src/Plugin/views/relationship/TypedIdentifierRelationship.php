@@ -40,7 +40,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     parent::init($view, $display, $options);
 
     // Store the source field table name.
-    // This is $this->table which is the field table (e.g., node__field_authors_typed_ids).
+    // This is $this->table, the field table (e.g., node__field_authors_ids).
     // We need this later in query() to build the correct alias.
     $this->definition['source_field_table'] = $this->table;
     $this->definition['source_field'] = $this->definition['field_name'] ?? $this->definition['base field'];
@@ -163,8 +163,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     $target_urn_field = $target_field . '_urn';
     $target_itemtype_field = $target_field . '_itemtype';
 
-    // Ensure the relationship's source table (source field table) is in the query.
-    // This call adds the source field table and returns its alias.
+    // Ensure that the source field table is in the query, and get its alias.
     $source_alias = $this->query->ensureTable($source_field_table, $this->relationship);
 
     // Determine join type based on required option.
@@ -207,7 +206,6 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
 
     // SECOND JOIN: Target field table to target entity base table.
     // This is the join that exposes the related entity's fields.
-
     // Build join definition.
     $second_join_def = [
       'table' => $target_base_table,
@@ -240,7 +238,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     $second_join = $this->joinManager->createInstance('standard', $second_join_def);
 
     // Build the alias following Drupal's standard pattern.
-    // Format: {target_base_table}_{source_field_table}
+    // Format: {target_base_table}_{source_field_table}.
     $relationship_alias = $target_base_table . '_' . $source_field_table;
 
     // Use addRelationship() to register this and make fields available.

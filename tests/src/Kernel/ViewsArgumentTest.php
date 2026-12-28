@@ -19,7 +19,12 @@ class ViewsArgumentTest extends ViewsTestBase {
    */
   public function testEntityMatch(): void {
     $titles = fn (array $options, mixed $argument): array => $this->titles([
-      'arguments' => ['field_output_ids_entity_match' => $options + ['source_field' => 'field_profile_ids', 'identifier_type' => 'orcid']],
+      'arguments' => [
+        'field_output_ids_entity_match' => $options + [
+          'source_field' => 'field_profile_ids',
+          'identifier_type' => 'orcid',
+        ],
+      ],
     ], [$argument]);
 
     $this->assertSame(['By Ann', 'By Ann and Bob'], $titles([], $this->profiles['Ann']->id()));

@@ -127,7 +127,10 @@ class EntityFormatterTest extends TypedIdentifierTestBase {
       $this->assertInstanceOf(FormatterInterface::class, $formatter);
       $this->assertSame('Matching field: profile → field_profile_ids', (string) $formatter->settingsSummary()[0]);
       $form = $formatter->settingsForm([], new FormState());
-      $this->assertSame(['Output' => ['field_output_ids' => 'Identifiers'], 'Profile' => ['field_profile_ids' => 'Identifiers']], $form['target_field']['#options']);
+      $this->assertSame([
+        'Output' => ['field_output_ids' => 'Identifiers'],
+        'Profile' => ['field_profile_ids' => 'Identifiers'],
+      ], $form['target_field']['#options']);
       $bundles = $form['target_bundle']['#options'];
       ksort($bundles);
       $this->assertSame(['output' => 'Output', 'profile' => 'Profile'], $bundles);

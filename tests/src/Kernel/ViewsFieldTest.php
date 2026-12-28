@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\typed_identifier\Kernel;
 
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Form\FormState;
+use Drupal\node\NodeInterface;
+use Drupal\views\Entity\View;
 use Drupal\views_ui\ViewUI;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -19,7 +22,7 @@ class ViewsFieldTest extends ViewsTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['path_alias', 'views_ui'];
+  protected static $modules = ['block', 'path_alias', 'views_ui'];
 
   /**
    * Tests the formats of the type and the value.
@@ -77,6 +80,29 @@ class ViewsFieldTest extends ViewsTestBase {
     }
     $view->set('display', ['default' => ['display_options' => $display] + $view->getDisplay('default')]);
     $this->assertSame(SAVED_NEW, $view->save());
+  }
+
+  /**
+   * Tests that the example view can be imported and that it works.
+   */
+  public function testExampleView(): void {
+    $this->createField('basic_profile', 'field_profile_typed_ids');
+    $this->createField('research_output', 'field_author_typed_ids');
+    $create = function (string $bundle, string $field, string $title): NodeInterface {
+      $node = $this->newNode($bundle, $title);
+      $node->set($field, [['itemtype' => 'openalex', 'itemvalue' => 'A5000537533']])->save();
+      return $node;
+    };
+    $profile = $create('basic_profile', 'field_profile_typed_ids', 'Profile');
+    $output = $create('research_output', 'field_author_typed_ids', 'Research');
+
+    $path = $this->container->get('extension.list.module')->getPath('typed_identifier');
+    $view = View::create(Yaml::decode(file_get_contents("$path/examples/views.view.research_outputs_by_profile.yml")));
+    $view->save();
+    $executable = $view->getExecutable();
+    $executable->setArguments([$profile->id()]);
+    $executable->execute();
+    $this->assertSame([$output->id()], array_map(fn ($row) => $row->_entity->id(), $executable->result));
   }
 
 }

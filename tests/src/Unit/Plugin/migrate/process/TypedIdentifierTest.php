@@ -33,7 +33,13 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
    * Tests a configuration with the names of source properties.
    */
   public function testTransformWithSourceProperties(): void {
-    $source = ['id' => 1, 'doi' => 'https://doi.org/10.1234/x', 'my_type' => 'isbn', 'my_value' => '9780123456789', 'empty' => ''];
+    $source = [
+      'id' => 1,
+      'doi' => 'https://doi.org/10.1234/x',
+      'my_type' => 'isbn',
+      'my_value' => '9780123456789',
+      'empty' => '',
+    ];
     $row = new Row($source, ['id' => ['type' => 'integer']]);
     $transform = fn (string $type, string $value): array => array_values(
       $this->createPlugin(['itemtype' => $type, 'itemvalue' => $value])->transform(NULL, $this->migrateExecutable, $row, 'destination_property')
