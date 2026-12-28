@@ -71,6 +71,8 @@ class IdentifierTypeParserTest extends UnitTestCase {
       'type before address' => ['doi:10.1234/a:b', 'doi', '10.1234/a:b'],
       'https address' => ['https://doi.org/10.1234/example', 'doi', '10.1234/example'],
       'http address' => ['http://openalex.org/W00000000', 'openalex', 'W00000000'],
+      'key before address' => ['id:https://openalex.org/W00000000', 'openalex', 'W00000000'],
+      'key before type' => ['key:openalex:W00000000', 'openalex', 'W00000000'],
       'bare DOI' => ['10.1234/example', 'doi', '10.1234/example'],
       'bare ORCID' => ['0000-0001-2345-678X', 'orcid', '0000-0001-2345-678X'],
     ];

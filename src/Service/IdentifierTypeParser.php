@@ -47,7 +47,7 @@ class IdentifierTypeParser {
     }
 
     // Attempt to match by URN format first (highest confidence).
-    // E.g., "openalex:W123456" or "doi:10.1234/example"
+    // E.g., "openalex:W123456" or "doi:10.1234/example".
     $result = $this->matchByUrn($input);
     if ($result) {
       return $result;
@@ -60,8 +60,16 @@ class IdentifierTypeParser {
       return $result;
     }
 
+    // Attempt to match without a key in front of the identifier.
+    // E.g., "id:https://openalex.org/W123456".
+    [, $rest] = explode(':', $input, 2) + [1 => ''];
+    $result = $this->matchByUrn($rest) ?? $this->matchByPrefix($rest);
+    if ($result) {
+      return $result;
+    }
+
     // Attempt to match by regex validation (lower confidence).
-    // E.g., bare IDs like "W123456"
+    // E.g., bare IDs like "W123456".
     $result = $this->matchByRegex($input);
     if ($result) {
       return $result;
