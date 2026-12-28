@@ -7,19 +7,19 @@ namespace Drupal\Tests\typed_identifier\Unit\Plugin\migrate\process;
 use Drupal\migrate\MigrateException;
 use Drupal\Tests\migrate\Unit\process\MigrateProcessTestCase;
 use Drupal\typed_identifier\Plugin\migrate\process\TypedIdentifier;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the typed_identifier process plugin.
- *
- * @group typed_identifier
- * @coversDefaultClass \Drupal\typed_identifier\Plugin\migrate\process\TypedIdentifier
  */
+#[Group('typed_identifier')]
+#[CoversClass(TypedIdentifier::class)]
 class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation with static values in configuration.
-   *
-   * @covers ::transform
    */
   public function testTransformWithStaticConfiguration(): void {
     $configuration = [
@@ -40,8 +40,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation with static values for both itemtype and itemvalue.
-   *
-   * @covers ::transform
    */
   public function testTransformWithStaticValues(): void {
     $configuration = [
@@ -65,8 +63,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
    *
    * This simulates how the plugin works within sub_process where the value
    * is an array item and configuration references keys in that array.
-   *
-   * @covers ::transform
    */
   public function testTransformWithSubProcess(): void {
     $configuration = [
@@ -92,8 +88,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation using pipeline value as itemvalue.
-   *
-   * @covers ::transform
    */
   public function testTransformWithPipelineValue(): void {
     $configuration = [
@@ -113,8 +107,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation with value array containing itemtype/itemvalue.
-   *
-   * @covers ::transform
    */
   public function testTransformWithValueArray(): void {
     $value = [
@@ -135,8 +127,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests exception when itemtype is not available.
-   *
-   * @covers ::transform
    */
   public function testTransformWithoutItemtype(): void {
     $configuration = [
@@ -152,8 +142,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests exception when itemtype is empty.
-   *
-   * @covers ::transform
    */
   public function testTransformWithEmptyItemtype(): void {
     $configuration = [
@@ -170,8 +158,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests exception when itemvalue is empty.
-   *
-   * @covers ::transform
    */
   public function testTransformWithEmptyItemvalue(): void {
     $configuration = [
@@ -188,8 +174,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests exception when itemvalue cannot be determined from array.
-   *
-   * @covers ::transform
    */
   public function testTransformWithArrayMissingItemvalue(): void {
     $configuration = [
@@ -209,10 +193,8 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation with various identifier types.
-   *
-   * @covers ::transform
-   * @dataProvider provideIdentifierTypes
    */
+  #[DataProvider('provideIdentifierTypes')]
   public function testTransformWithVariousTypes(string $itemtype, string $itemvalue): void {
     $configuration = [
       'itemtype' => $itemtype,
