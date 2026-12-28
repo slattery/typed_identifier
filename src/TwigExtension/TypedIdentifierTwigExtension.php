@@ -2,6 +2,7 @@
 
 namespace Drupal\typed_identifier\TwigExtension;
 
+use Drupal\Core\Render\Element;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 
@@ -15,7 +16,7 @@ class TypedIdentifierTwigExtension extends AbstractExtension {
    */
   public function getFilters() {
     return [
-      new TwigFilter('pluck_types', [$this, 'pluckTypes']),
+      new TwigFilter('pluck_types', $this->pluckTypes(...)),
     ];
   }
 
@@ -23,8 +24,8 @@ class TypedIdentifierTwigExtension extends AbstractExtension {
    * Filters a typed identifier field by specific identifier types.
    *
    * This filter accepts a field item list and returns only items that match
-   * the specified identifier type(s). The result can be chained with other
-   * Twig filters or field formatters.
+   * the specified identifier type(s). The result can be printed or used in a
+   * loop.
    *
    * @param mixed $field_items
    *   The field item list (FieldItemListInterface) or renderable array.
@@ -33,7 +34,8 @@ class TypedIdentifierTwigExtension extends AbstractExtension {
    *   'openalex']).
    *
    * @return array
-   *   Filtered field items as an array.
+   *   The filtered field items, or the filtered render array. Empty if there
+   *   are no identifiers of these types.
    *
    * @code
    * {# Filter to show only DOI identifiers #}
@@ -42,73 +44,43 @@ class TypedIdentifierTwigExtension extends AbstractExtension {
    * {# Filter to show DOI and OpenAlex identifiers #}
    * {{ content.field_identifiers|pluck_types(['doi', 'openalex']) }}
    *
-   * {# Chain with field_value for rendering #}
-   * {{ content.field_identifiers|pluck_types('orcid')|field_value }}
+   * {# Without content, for access to the values #}
+   * {% for item in node.field_identifiers|pluck_types('orcid') %}
+   *   {{ item.itemvalue }}
+   * {% endfor %}
    * @endcode
    */
   public function pluckTypes($field_items, $types) {
-    // Normalize types to array.
-    if (!is_array($types)) {
-      $types = [$types];
-    }
-
-    // If field_items is empty or not iterable, return empty array.
+    $types = (array) $types;
     if (empty($field_items) || !is_iterable($field_items)) {
       return [];
     }
 
     $filtered = [];
-
-    // Handle FieldItemListInterface objects.
-    if (is_object($field_items) && method_exists($field_items, 'referencedEntities')) {
-      // This is likely a field item list.
+    // The items of a field.
+    if (!is_array($field_items) || !isset($field_items['#items'])) {
       foreach ($field_items as $delta => $item) {
-        if (isset($item->itemtype) && in_array($item->itemtype, $types)) {
+        if (is_object($item) && isset($item->itemtype) && in_array($item->itemtype, $types)) {
           $filtered[$delta] = $item;
         }
       }
-    }
-    // Handle renderable arrays (content.field_name format).
-    elseif (is_array($field_items)) {
-      // Check if this is a render array with #items.
-      if (isset($field_items['#items']) && is_iterable($field_items['#items'])) {
-        foreach ($field_items['#items'] as $delta => $item) {
-          if (isset($item->itemtype) && in_array($item->itemtype, $types)) {
-            // Copy the delta item from the render array.
-            if (isset($field_items[$delta])) {
-              $filtered[$delta] = $field_items[$delta];
-            }
-          }
-        }
-        // Preserve render array metadata if present.
-        if (isset($field_items['#theme'])) {
-          $filtered['#theme'] = $field_items['#theme'];
-        }
-        if (isset($field_items['#field_type'])) {
-          $filtered['#field_type'] = $field_items['#field_type'];
-        }
-        if (isset($field_items['#field_name'])) {
-          $filtered['#field_name'] = $field_items['#field_name'];
-        }
-      }
-      else {
-        // Fallback: iterate array items.
-        foreach ($field_items as $delta => $item) {
-          if (is_numeric($delta) && is_object($item) && isset($item->itemtype) && in_array($item->itemtype, $types)) {
-            $filtered[$delta] = $item;
-          }
-        }
-      }
+      return $filtered;
     }
 
+    // A render array. Other formatters don't add the type.
+    foreach (Element::children($field_items) as $delta) {
+      $type = $field_items[$delta]['#identifier_type'] ?? $field_items['#items'][$delta]->itemtype ?? NULL;
+      if (in_array($type, $types, TRUE)) {
+        // The field template needs items that are numbered from 0.
+        $filtered[] = $field_items[$delta];
+      }
+    }
+    // Keep the properties that the field template needs. Without identifiers,
+    // the result is empty, so that templates can check it.
+    if ($filtered) {
+      $filtered += array_filter($field_items, fn ($key): bool => is_string($key) && str_starts_with($key, '#'), ARRAY_FILTER_USE_KEY);
+    }
     return $filtered;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getName() {
-    return 'typed_identifier_twig_extension';
   }
 
 }

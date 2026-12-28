@@ -105,7 +105,7 @@ The field's preSave() will normalize the URL to `10.1234/example`.
 
 ### Example: Multi-Value Fields with sub_process
 
-Process multiple items, extracting type and value from each:
+For a list of items, each with a type and a value, core's `sub_process` is enough:
 
 ```yaml
 process:
@@ -113,10 +113,8 @@ process:
     plugin: sub_process
     source: identifier_array
     process:
-      value:
-        plugin: typed_identifier
-        itemtype: type       # Key in the array item
-        itemvalue: value     # Key in the array item
+      itemtype: type       # Key in the array item
+      itemvalue: value     # Key in the array item
 ```
 
 **Input:**
@@ -124,7 +122,7 @@ process:
 [
   { "type": "doi", "value": "10.1234/example1" },
   { "type": "orcid", "value": "0000-0001-2345-6789" },
-  { "type": "isbn", "value": "978-0-596-00712-6" }
+  { "type": "isbn", "value": "9780596007126" }
 ]
 ```
 
@@ -133,7 +131,7 @@ process:
 [
   ['itemtype' => 'doi', 'itemvalue' => '10.1234/example1'],
   ['itemtype' => 'orcid', 'itemvalue' => '0000-0001-2345-6789'],
-  ['itemtype' => 'isbn', 'itemvalue' => '978-0-596-00712-6']
+  ['itemtype' => 'isbn', 'itemvalue' => '9780596007126']
 ]
 ```
 
@@ -158,7 +156,7 @@ When the plugin transforms data, it resolves configuration in this order:
 
 1. **Configuration parameters** - First checks `itemtype` and `itemvalue` in plugin config
 2. **Value array** - If value is an array, extracts `itemtype`/`itemvalue` keys
-3. **Reference lookup** - If config looks like a field name, looks it up in the value array
+3. **Reference lookup** - If the config is a key in the value array or the name of a source property, uses its value. The ID of an identifier type is never read as the name of a source property
 4. **Pipeline value** - If no `itemvalue` specified, uses the current pipeline value
 
 ---
@@ -269,6 +267,8 @@ process:
 
 **Error message:** `The itemtype value is empty or could not be determined.`
 
+The same happens for rows in which the source property is empty. If that is not an error, use `skip_on_empty` with `method: process` first.
+
 ---
 
 ## Real-World Examples
@@ -289,20 +289,19 @@ process:
 
 ```yaml
 process:
-  field_identifiers:
-    -
-      plugin: typed_identifier
-      itemtype: orcid
-      itemvalue: author_orcid
-    -
-      plugin: typed_identifier
-      itemtype: pubmed
-      itemvalue: article_pmid
+  field_identifiers/0:
+    plugin: typed_identifier
+    itemtype: orcid
+    itemvalue: author_orcid
+  field_identifiers/1:
+    plugin: typed_identifier
+    itemtype: pmid
+    itemvalue: article_pmid
 ```
 
-### Example 3: DataCite with Dynamic Type
+### Example 3: Dynamic Type
 
-Source contains `{ "id_type": "datacite", "id_value": "10.5281/zenodo.1234567" }`:
+Source contains `{ "id_type": "doi", "id_value": "10.5281/zenodo.1234567" }`:
 
 ```yaml
 process:

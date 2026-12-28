@@ -1,5 +1,9 @@
 # Architecture: URN-Style Composite Field
 
+> This is a design note from before v3.0.0, kept for the reasons behind the
+> field. The code samples and steps are not up to date. See the
+> [README](../README.md) for how the module works now.
+
 ## Overview
 
 This document analyzes the architectural decision to add a URN-style composite field to the `typed_identifier` field type. This enhancement addresses performance and maintainability concerns when matching identifiers across multiple types.

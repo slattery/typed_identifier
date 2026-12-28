@@ -50,8 +50,8 @@ source:
 
   # Example CSV structure:
   # id,title,doi_url,orcid_id,isbn,identifier_type,identifier_value,multi_identifiers
-  # 1,"Sample Paper","https://doi.org/10.1234/example","0000-0001-2345-6789","978-3-16-148410-0","","",""
-  # 2,"Another Paper","","","","pubmed","12345678","[{""type"":""doi"",""value"":""10.5678/test""},{""type"":""openalex"",""value"":""W2741809807""}]"
+  # 1,"Sample Paper","https://doi.org/10.1234/example","0000-0001-2345-6789","9783161484100","","",""
+  # 2,"Another Paper","","","","pmid","12345678","[{""type"":""doi"",""value"":""10.5678/test""},{""type"":""openalex"",""value"":""W2741809807""}]"
 
 destination:
   plugin: 'entity:node'
@@ -68,44 +68,61 @@ process:
   # Example 1: Simple DOI field with URL normalization.
   # The field will automatically strip the https://doi.org/ prefix.
   field_doi:
-    plugin: typed_identifier
-    itemtype: doi
-    itemvalue: doi_url
+    -
+      plugin: skip_on_empty
+      method: process
+      source: doi_url
+    -
+      plugin: typed_identifier
+      itemtype: doi
 
   # Example 2: ORCID field with direct value.
-  # Works with bare IDs, URNs (orcid:0000-...), or URLs.
+  # Works with bare IDs, URNs (orcid:0000-...), or URLs. Rows without a value
+  # fail, unless they are skipped first, as in all examples below.
   field_orcid:
-    plugin: typed_identifier
-    itemtype: orcid
-    itemvalue: orcid_id
+    -
+      plugin: skip_on_empty
+      method: process
+      source: orcid_id
+    -
+      plugin: typed_identifier
+      itemtype: orcid
 
   # Example 3: ISBN field.
   field_isbn:
-    plugin: typed_identifier
-    itemtype: isbn
-    itemvalue: isbn
+    -
+      plugin: skip_on_empty
+      method: process
+      source: isbn
+    -
+      plugin: typed_identifier
+      itemtype: isbn
 
   # Example 4: Dynamic identifier type from source data.
   # Useful when source has different identifier types in the same column.
   field_dynamic_identifier:
-    plugin: typed_identifier
-    itemtype: identifier_type
-    itemvalue: identifier_value
+    -
+      plugin: skip_on_empty
+      method: process
+      source: identifier_value
+    -
+      plugin: typed_identifier
+      itemtype: identifier_type
+      itemvalue: identifier_value
 
   # Example 5: Multi-value field from JSON array.
   # Each array item should have 'type' and 'value' keys.
   field_identifiers:
     -
-      plugin: callback
-      callable: json_decode
-      source: multi_identifiers
-    -
       plugin: skip_on_empty
       method: process
+      source: multi_identifiers
+    -
+      plugin: callback
+      callable: ['Drupal\Component\Serialization\Json', 'decode']
     -
       plugin: sub_process
       process:
-        plugin: typed_identifier
         itemtype: type
         itemvalue: value
 
@@ -113,7 +130,8 @@ process:
   # Extract just the ID part if source has complex format.
   field_processed_doi:
     -
-      plugin: get
+      plugin: skip_on_empty
+      method: process
       source: doi_url
     -
       # Could add other transformations here.
@@ -126,7 +144,7 @@ process:
   # Example 7: Static value for all rows.
   field_static_identifier:
     plugin: typed_identifier
-    itemtype: generic
+    itemtype: 'generic:custom_id_1'
     itemvalue: 'STATIC-ID-123'
 
   # Example 8: Conditional identifier based on source data.

@@ -5,15 +5,18 @@
  * Provides Views data for the typed_identifier module.
  */
 
+use Drupal\field\FieldStorageConfigInterface;
+use Drupal\views\FieldViewsDataProvider;
+
 /**
  * Implements hook_field_views_data().
  */
-function typed_identifier_field_views_data(\Drupal\field\FieldStorageConfigInterface $field_storage) {
-  $data = views_field_default_views_data($field_storage);
+function typed_identifier_field_views_data(FieldStorageConfigInterface $field_storage) {
+  $data = \Drupal::service(FieldViewsDataProvider::class)->defaultFieldImplementation($field_storage);
   $field_name = $field_storage->getName();
   $entity_type_id = $field_storage->getTargetEntityTypeId();
 
-  foreach ($data as $table_name => $table_data) {
+  foreach (array_keys($data) as $table_name) {
     // Itemtype field handler.
     if (isset($data[$table_name][$field_name . '_itemtype'])) {
       $base_field = $data[$table_name][$field_name . '_itemtype']['field'] ?? [];
@@ -46,6 +49,7 @@ function typed_identifier_field_views_data(\Drupal\field\FieldStorageConfigInter
       $base_field = $data[$table_name][$field_name . '_itemvalue']['field'] ?? [];
       $data[$table_name][$field_name . '_itemvalue']['field'] = [
         'id' => 'typed_identifier_itemvalue',
+        'additional fields' => ['itemtype' => ['field' => $field_name . '_itemtype']],
         'field_name' => $field_name,
         'entity_type' => $entity_type_id,
       ] + $base_field;
@@ -75,9 +79,9 @@ function typed_identifier_field_views_data(\Drupal\field\FieldStorageConfigInter
         'id' => 'typed_identifier_relationship',
         'field_name' => $field_name,
         // Set base to node_field_data as the default target.
-        // This will be dynamically updated in init() based on user configuration.
+        // The plugin updates it in init(), based on its options.
         'base' => 'node_field_data',
-        // base field points to the SOURCE field, not target.
+        // Base field points to the SOURCE field, not target.
         // This is what $this->realField will be set to.
         'base field' => $field_name,
         'entity type' => 'node',

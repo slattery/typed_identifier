@@ -94,11 +94,11 @@ These formatters find entities that share matching typed identifiers with the cu
 - **Target bundle** - The content type to match entities from (required)
 - **Target field** - The typed_identifier field on the target entity to match against (required). Fields are grouped by content type.
 - **View mode** - Choose how to display the matched entity (default, teaser, card, etc.)
-- **Link to matched entity** - Optionally wrap the entity title with a link (applies mainly to simple view modes)
+- **Link to matched entity** - Has no effect. The view mode decides if the title is a link
 
 **Behavior:**
 - For each identifier in the field, queries the target field table for entities with matching URNs
-- Returns the **first matching entity only** per field item
+- Returns the **first matching entity only** per field item, by ID, among those that the visitor may view. The entity itself is not a match
 - Renders the matched entity using the selected view mode
 - If no match is found, no output is displayed for that item
 - Includes proper cache tags for cache invalidation when matched entities change
@@ -133,7 +133,7 @@ View Mode: card
 - **Target field** - The typed_identifier field on the target entity to match against (required)
 
 **Behavior:**
-- For each identifier in the field, finds the first matching entity via URN matching
+- For each identifier in the field, finds the first matching entity that the visitor may view, via URN matching
 - Displays only the entity title as a clickable link
 - Lightweight alternative to the full rendered entity formatter
 - Includes proper cache tags for invalidation
@@ -166,7 +166,7 @@ Identifier Type: (any type)
 - **Target field** - The typed_identifier field on the target entity to match against (required)
 
 **Behavior:**
-- For each identifier in the field, finds the first matching entity via URN matching
+- For each identifier in the field, finds the first matching entity that the visitor may view, via URN matching
 - Displays only the entity ID (numeric)
 - Most lightweight option, useful for programmatic use
 - Includes proper cache tags
@@ -214,6 +214,7 @@ Identifier Type: doi
 ### Troubleshooting
 
 **No matched entities showing:**
+- Check that the visitor may view the matching entity. For example, it must be published
 - Verify the target field has values with matching URNs
 - Check that the target bundle and field names are correct
 - Ensure the entity with the typed_identifier field has content
@@ -331,5 +332,6 @@ Both the entity reference formatters and the Views relationship plugin use the s
 ## Notes on Caching
 
 - All entity reference formatters include proper cache tags for the matched entities
-- Cache is tagged with: `node:123` (for the matched entity) and `field_config:node.BUNDLE.FIELD` (for the field configuration)
+- Cache is tagged with: `node:123` (for the matched entity) and `node_list:BUNDLE` (because new content can match, too)
+- It varies by what decides access to the matched entity, such as the permissions of the user
 - Drupal automatically invalidates the display when matched entities are modified or deleted

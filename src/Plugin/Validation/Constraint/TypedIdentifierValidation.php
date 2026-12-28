@@ -2,16 +2,17 @@
 
 namespace Drupal\typed_identifier\Plugin\Validation\Constraint;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Validation\Attribute\Constraint as ConstraintAttribute;
 use Symfony\Component\Validator\Constraint;
 
 /**
  * Validation constraint for typed identifiers.
- *
- * @Constraint(
- *   id = "TypedIdentifierValidation",
- *   label = @Translation("Typed Identifier Validation", context = "Validation")
- * )
  */
+#[ConstraintAttribute(
+  id: 'TypedIdentifierValidation',
+  label: new TranslatableMarkup('Typed Identifier Validation', options: ['context' => 'Validation']),
+)]
 class TypedIdentifierValidation extends Constraint {
 
   /**

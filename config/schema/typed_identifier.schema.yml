@@ -25,6 +25,21 @@ field.field_settings.typed_identifier:
             type: label
             label: 'Human-readable label'
 
+# Default value schema
+field.value.typed_identifier:
+  type: mapping
+  label: 'Default value'
+  mapping:
+    itemtype:
+      type: string
+      label: 'Identifier type'
+    itemvalue:
+      type: string
+      label: 'Identifier'
+    urn:
+      type: string
+      label: 'URN'
+
 # Widget settings schema
 field.widget.settings.typed_identifier_widget:
   type: mapping
@@ -88,6 +103,43 @@ field.formatter.settings.typed_identifier_label_prefix:
       sequence:
         type: string
         label: 'Identifier type plugin ID'
+
+typed_identifier_entity_formatter_settings:
+  type: mapping
+  label: 'Settings of formatters for matching content'
+  mapping:
+    target_bundle:
+      type: string
+      label: 'Target bundle'
+    target_field:
+      type: string
+      label: 'Target field'
+    identifier_type:
+      type: string
+      label: 'Identifier type'
+
+field.formatter.settings.typed_identifier_entity:
+  type: typed_identifier_entity_formatter_settings
+  label: 'Entity Reference formatter settings'
+  mapping:
+    view_mode:
+      type: string
+      label: 'View mode'
+    link_label:
+      type: boolean
+      label: 'Link to matched entity'
+
+field.formatter.settings.typed_identifier_entity_id:
+  type: typed_identifier_entity_formatter_settings
+  label: 'Entity ID formatter settings'
+
+field.formatter.settings.typed_identifier_entity_label:
+  type: typed_identifier_entity_formatter_settings
+  label: 'Entity Label/Link formatter settings'
+  mapping:
+    link_label:
+      type: boolean
+      label: 'Link to matched entity'
 
 # Site-wide settings schema
 typed_identifier.settings:

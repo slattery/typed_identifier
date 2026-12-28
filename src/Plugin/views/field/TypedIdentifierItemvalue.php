@@ -2,16 +2,27 @@
 
 namespace Drupal\typed_identifier\Plugin\views\field;
 
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
+use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
 use Drupal\views\ResultRow;
 
 /**
  * Field handler for typed identifier itemvalue.
- *
- * @ViewsField("typed_identifier_itemvalue")
  */
+#[ViewsField('typed_identifier_itemvalue')]
 class TypedIdentifierItemvalue extends FieldPluginBase {
+
+  public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected IdentifierTypePluginManager $identifierTypeManager,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
 
   /**
    * {@inheritdoc}
@@ -19,6 +30,7 @@ class TypedIdentifierItemvalue extends FieldPluginBase {
   protected function defineOptions() {
     $options = parent::defineOptions();
     $options['display_format'] = ['default' => 'raw'];
+    // Not in the form, and without effect.
     $options['display_as_link'] = ['default' => FALSE];
     $options['filter_types'] = ['default' => []];
     return $options;
@@ -27,7 +39,7 @@ class TypedIdentifierItemvalue extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public function buildOptionsForm(&$form, \Drupal\Core\Form\FormStateInterface $form_state) {
+  public function buildOptionsForm(&$form, FormStateInterface $form_state) {
     parent::buildOptionsForm($form, $form_state);
 
     $form['display_format'] = [
@@ -41,19 +53,11 @@ class TypedIdentifierItemvalue extends FieldPluginBase {
       '#default_value' => $this->options['display_format'],
     ];
 
-    // Get identifier type options for filtering.
-    $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-    $definitions = $plugin_manager->getDefinitions();
-    $type_options = [];
-    foreach ($definitions as $id => $definition) {
-      $type_options[$id] = $definition['label'];
-    }
-
     $form['filter_types'] = [
       '#type' => 'checkboxes',
       '#title' => $this->t('Filter by identifier types'),
       '#description' => $this->t('Select which identifier types to display. Leave empty to show all types. <strong>Note:</strong> This filters which VALUES are shown within the field, not which ROWS appear in the view.'),
-      '#options' => $type_options,
+      '#options' => $this->identifierTypeManager->getOptions(),
       '#default_value' => $this->options['filter_types'],
     ];
   }
@@ -68,57 +72,29 @@ class TypedIdentifierItemvalue extends FieldPluginBase {
       return '';
     }
 
-    // Get the itemtype from the same row.
-    $field_name = $this->definition['field_name'];
-    $itemtype_key = $field_name . '_itemtype';
-    $itemtype = NULL;
-
-    // Try to get itemtype from the row.
-    if (isset($values->$itemtype_key)) {
-      $itemtype = $values->$itemtype_key;
-    }
-
-    // If we don't have an itemtype, just return raw value.
-    if (empty($itemtype)) {
-      return $value;
-    }
-
     // Apply type filtering.
+    $type = $this->getValue($values, 'itemtype');
     $filter_types = array_filter($this->options['filter_types']);
-    if (!empty($filter_types) && !in_array($itemtype, $filter_types)) {
+    if ($filter_types && !in_array($type, $filter_types)) {
       return '';
     }
 
-    $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-
-    try {
-      $plugin = $plugin_manager->createInstance($itemtype);
-
-      // Format based on display option.
-      switch ($this->options['display_format']) {
-        case 'prefix':
-          return $plugin->buildUrl($value);
-
-        case 'link':
-          $url = $plugin->buildUrl($value);
-          if (!empty($plugin->getPrefix())) {
-            return [
-              '#type' => 'link',
-              '#title' => $value,
-              '#url' => Url::fromUri($url),
-              '#attributes' => ['rel' => 'nofollow'],
-            ];
-          }
-          return $value;
-
-        default:
-          return $value;
+    if ($this->options['display_format'] !== 'raw' && $this->identifierTypeManager->hasDefinition($type)) {
+      $plugin = $this->identifierTypeManager->createInstance($type);
+      $url = $plugin->buildUrl($value);
+      if ($this->options['display_format'] === 'prefix') {
+        return $this->sanitizeValue($url);
+      }
+      if ($plugin->getPrefix()) {
+        return [
+          '#type' => 'link',
+          '#title' => $value,
+          '#url' => Url::fromUri($url),
+          '#attributes' => ['rel' => 'nofollow'],
+        ];
       }
     }
-    catch (\Exception $e) {
-      // Plugin not found, return raw value.
-      return $value;
-    }
+    return $this->sanitizeValue($value);
   }
 
 }

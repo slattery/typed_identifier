@@ -9,7 +9,7 @@ The Typed Identifier module uses Drupal's Plugin API to allow developers to defi
 ### Plugin Components
 
 1. **IdentifierTypeInterface** - Defines the required methods
-2. **IdentifierType Annotation** - Plugin discovery metadata
+2. **IdentifierType attribute** - Plugin discovery metadata
 3. **IdentifierTypePluginBase** - Base class with common functionality
 4. **IdentifierTypePluginManager** - Manages plugin discovery and instantiation
 
@@ -24,32 +24,33 @@ Create a new file in your module at `src/Plugin/IdentifierType/YourIdentifierTyp
 
 namespace Drupal\your_module\Plugin\IdentifierType;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\typed_identifier\Attribute\IdentifierType;
 use Drupal\typed_identifier\IdentifierTypePluginBase;
 
 /**
  * Provides a [Your Identifier] identifier type.
- *
- * @IdentifierType(
- *   id = "your_identifier",
- *   label = @Translation("Your Identifier"),
- *   prefix = "https://example.com/id/",
- *   validation_regex = "^[A-Z0-9]{8}$",
- *   description = @Translation("Description of your identifier format")
- * )
  */
+#[IdentifierType(
+  id: 'your_identifier',
+  label: new TranslatableMarkup('Your Identifier'),
+  prefix: 'https://example.com/id/',
+  validation_regex: '^[A-Z0-9]{8}$',
+  description: new TranslatableMarkup('Description of your identifier format'),
+)]
 class YourIdentifierType extends IdentifierTypePluginBase {
 
 }
 ```
 
-### Step 2: Configure the Annotation
+### Step 2: Configure the Attribute
 
-The `@IdentifierType` annotation has these properties:
+The `#[IdentifierType]` attribute has these properties (the `@IdentifierType` annotation of older versions still works):
 
-- **id** (required): Machine name (lowercase, underscores)
+- **id** (required): Machine name (lowercase)
 - **label** (required): Human-readable name (translatable)
-- **prefix** (required): URL prefix for building links (empty string for none)
-- **validation_regex** (required): Regular expression for validation (empty string for XSS-only)
+- **prefix** (optional): URL prefix for building links
+- **validation_regex** (optional): Regular expression for validation, without delimiters. Without it, any text is valid
 - **description** (optional): Help text shown to users
 
 ### Step 3: Add Custom Validation (Optional)
@@ -106,20 +107,22 @@ class YourIdentifierType extends IdentifierTypePluginBase {
 }
 ```
 
+### Step 5: Override normalize() (Optional)
+
+Users can enter `your_identifier:VALUE`, an address that starts with the prefix, or the value alone. `normalize()` returns the value to validate and store. Override it to accept other forms, for example with hyphens.
+
 ## Examples
 
 ### Example 1: Simple Identifier with Regex
 
 ```php
-/**
- * @IdentifierType(
- *   id = "arXiv",
- *   label = @Translation("arXiv"),
- *   prefix = "https://arxiv.org/abs/",
- *   validation_regex = "^\d{4}\.\d{4,5}(v\d+)?$",
- *   description = @Translation("arXiv identifier (e.g., 2301.12345)")
- * )
- */
+#[IdentifierType(
+  id: 'arxiv',
+  label: new TranslatableMarkup('arXiv'),
+  prefix: 'https://arxiv.org/abs/',
+  validation_regex: '^\d{4}\.\d{4,5}(v\d+)?$',
+  description: new TranslatableMarkup('arXiv identifier (e.g., 2301.12345)'),
+)]
 class ArxivIdentifierType extends IdentifierTypePluginBase {
 
 }
@@ -128,15 +131,13 @@ class ArxivIdentifierType extends IdentifierTypePluginBase {
 ### Example 2: Identifier with Custom Validation
 
 ```php
-/**
- * @IdentifierType(
- *   id = "viaf",
- *   label = @Translation("VIAF"),
- *   prefix = "https://viaf.org/viaf/",
- *   validation_regex = "^\d{1,22}$",
- *   description = @Translation("Virtual International Authority File")
- * )
- */
+#[IdentifierType(
+  id: 'viaf',
+  label: new TranslatableMarkup('VIAF'),
+  prefix: 'https://viaf.org/viaf/',
+  validation_regex: '^\d{1,22}$',
+  description: new TranslatableMarkup('Virtual International Authority File'),
+)]
 class ViafIdentifierType extends IdentifierTypePluginBase {
 
   /**
@@ -158,15 +159,12 @@ class ViafIdentifierType extends IdentifierTypePluginBase {
 ### Example 3: Identifier Without URL Prefix
 
 ```php
-/**
- * @IdentifierType(
- *   id = "internal_id",
- *   label = @Translation("Internal ID"),
- *   prefix = "",
- *   validation_regex = "^INT-\d{6}$",
- *   description = @Translation("Internal identifier (INT-XXXXXX)")
- * )
- */
+#[IdentifierType(
+  id: 'internal_id',
+  label: new TranslatableMarkup('Internal ID'),
+  validation_regex: '^INT-\d{6}$',
+  description: new TranslatableMarkup('Internal identifier (INT-XXXXXX)'),
+)]
 class InternalIdIdentifierType extends IdentifierTypePluginBase {
 
 }
@@ -175,15 +173,13 @@ class InternalIdIdentifierType extends IdentifierTypePluginBase {
 ### Example 4: Identifier with Complex URL Building
 
 ```php
-/**
- * @IdentifierType(
- *   id = "handle",
- *   label = @Translation("Handle"),
- *   prefix = "https://hdl.handle.net/",
- *   validation_regex = "^\d+(\.\d+)?/\S+$",
- *   description = @Translation("Handle System identifier")
- * )
- */
+#[IdentifierType(
+  id: 'handle',
+  label: new TranslatableMarkup('Handle'),
+  prefix: 'https://hdl.handle.net/',
+  validation_regex: '^\d+(\.\d+)?/\S+$',
+  description: new TranslatableMarkup('Handle System identifier'),
+)]
 class HandleIdentifierType extends IdentifierTypePluginBase {
 
   /**
@@ -282,31 +278,20 @@ For complex plugins requiring services:
 ```php
 class ComplexIdentifierType extends IdentifierTypePluginBase implements ContainerFactoryPluginInterface {
 
-  /**
-   * The HTTP client.
-   *
-   * @var \GuzzleHttp\ClientInterface
-   */
-  protected $httpClient;
-
-  /**
-   * Constructs a ComplexIdentifierType object.
-   */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, ClientInterface $http_client) {
+  public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected ClientInterface $httpClient,
+  ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->httpClient = $http_client;
   }
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('http_client')
-    );
+    return new static($configuration, $plugin_id, $plugin_definition, $container->get('http_client'));
   }
 
   /**
@@ -334,7 +319,7 @@ class ComplexIdentifierType extends IdentifierTypePluginBase implements Containe
 4. **Test edge cases**: Empty strings, special characters, maximum length
 5. **Follow standards**: Use official identifier specifications
 6. **Provide examples**: Add example values in the description
-7. **Consider internationalization**: Use `@Translation()` for user-facing text
+7. **Consider internationalization**: Use `TranslatableMarkup` for user-facing text
 
 ## Resources
 

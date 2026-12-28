@@ -2,17 +2,36 @@
 
 namespace Drupal\typed_identifier\Plugin\views\relationship;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
+use Drupal\typed_identifier\Service\TypedIdentifierFieldOptions;
+use Drupal\views\Attribute\ViewsRelationship;
 use Drupal\views\Plugin\views\display\DisplayPluginBase;
+use Drupal\views\Plugin\views\query\Sql;
 use Drupal\views\Plugin\views\relationship\RelationshipPluginBase;
+use Drupal\views\Plugin\ViewsHandlerManager;
 use Drupal\views\ViewExecutable;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Relationship handler for typed identifiers.
- *
- * @ViewsRelationship("typed_identifier_relationship")
  */
+#[ViewsRelationship('typed_identifier_relationship')]
 class TypedIdentifierRelationship extends RelationshipPluginBase {
+
+  public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected IdentifierTypePluginManager $identifierTypeManager,
+    protected TypedIdentifierFieldOptions $fieldOptions,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    #[Autowire(service: 'plugin.manager.views.join')]
+    protected ViewsHandlerManager $joinManager,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
 
   /**
    * {@inheritdoc}
@@ -21,7 +40,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     parent::init($view, $display, $options);
 
     // Store the source field table name.
-    // This is $this->table which is the field table (e.g., node__field_authors_typed_ids).
+    // This is $this->table, the field table (e.g., node__field_authors_ids).
     // We need this later in query() to build the correct alias.
     $this->definition['source_field_table'] = $this->table;
     $this->definition['source_field'] = $this->definition['field_name'] ?? $this->definition['base field'];
@@ -30,9 +49,8 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     // based on the configured target entity type.
     // This tells Views which entity's fields to expose in the UI.
     if (!empty($this->options['target_entity_type'])) {
-      $entity_type_manager = \Drupal::entityTypeManager();
       try {
-        $target_entity_definition = $entity_type_manager->getDefinition($this->options['target_entity_type']);
+        $target_entity_definition = $this->entityTypeManager->getDefinition($this->options['target_entity_type']);
         $this->definition['base'] = $target_entity_definition->getDataTable() ?: $target_entity_definition->getBaseTable();
         $this->definition['entity_type'] = $this->options['target_entity_type'];
         $this->definition['base field'] = $target_entity_definition->getKey('id');
@@ -62,20 +80,11 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
   public function buildOptionsForm(&$form, FormStateInterface $form_state) {
     parent::buildOptionsForm($form, $form_state);
 
-    // Get available identifier types.
-    $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-    $definitions = $plugin_manager->getDefinitions();
-
-    $identifier_options = [];
-    foreach ($definitions as $id => $definition) {
-      $identifier_options[$id] = $definition['label'];
-    }
-
     $form['identifier_type'] = [
       '#type' => 'select',
       '#title' => $this->t('Identifier type'),
       '#description' => $this->t('Optionally filter to match only a specific identifier type. Leave empty to match all types via URN.'),
-      '#options' => $identifier_options,
+      '#options' => $this->identifierTypeManager->getOptions(),
       '#empty_option' => $this->t('- Any type -'),
       '#default_value' => $this->options['identifier_type'],
       '#required' => FALSE,
@@ -93,27 +102,21 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
       '#weight' => -9,
     ];
 
-    // Get bundles for nodes.
-    $bundle_options = $this->getBundleOptions('node');
-
     $form['target_bundle'] = [
       '#type' => 'select',
       '#title' => $this->t('Target bundle'),
       '#description' => $this->t('Select the content type to relate to.'),
-      '#options' => $bundle_options,
+      '#options' => $this->fieldOptions->getBundles('node'),
       '#default_value' => $this->options['target_bundle'],
       '#required' => TRUE,
       '#weight' => -8,
     ];
 
-    // Get ALL typed_identifier fields across all bundles, organized by bundle.
-    $all_field_options = $this->getAllTargetFieldOptions('node');
-
     $form['target_field'] = [
       '#type' => 'select',
       '#title' => $this->t('Target field'),
       '#description' => $this->t('Select which typed_identifier field on the target entity to join to. Fields are grouped by content type.'),
-      '#options' => $all_field_options,
+      '#options' => $this->fieldOptions->getFields('node'),
       '#default_value' => $this->options['target_field'],
       '#required' => TRUE,
       '#weight' => -7,
@@ -130,100 +133,6 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
   }
 
   /**
-   * Get bundles for nodes.
-   *
-   * @param string $entity_type_id
-   *   The entity type ID (should be 'node').
-   *
-   * @return array
-   *   Array of bundle_id => label.
-   */
-  protected function getBundleOptions($entity_type_id) {
-    if ($entity_type_id !== 'node') {
-      return [];
-    }
-
-    $entity_type_manager = \Drupal::entityTypeManager();
-    $bundles = $entity_type_manager->getStorage('node_type')->loadMultiple();
-
-    $options = [];
-    foreach ($bundles as $bundle) {
-      $options[$bundle->id()] = $bundle->label();
-    }
-
-    return $options;
-  }
-
-  /**
-   * Get typed_identifier fields for a given entity type and bundle.
-   *
-   * @param string $entity_type_id
-   *   The entity type ID.
-   * @param string $bundle
-   *   The bundle ID.
-   *
-   * @return array
-   *   Array of field options.
-   */
-  protected function getTargetFieldOptions($entity_type_id, $bundle) {
-    if (empty($entity_type_id) || empty($bundle)) {
-      return [];
-    }
-
-    $entity_field_manager = \Drupal::service('entity_field.manager');
-    $field_definitions = $entity_field_manager->getFieldDefinitions($entity_type_id, $bundle);
-
-    $options = [];
-    foreach ($field_definitions as $field_name => $field_def) {
-      if ($field_def->getType() === 'typed_identifier') {
-        $options[$field_name] = $field_def->getLabel();
-      }
-    }
-
-    return $options;
-  }
-
-  /**
-   * Get ALL typed_identifier fields across all bundles for an entity type.
-   *
-   * Returns fields organized by bundle using optgroups.
-   *
-   * @param string $entity_type_id
-   *   The entity type ID.
-   *
-   * @return array
-   *   Array of field options organized by bundle (optgroups).
-   */
-  protected function getAllTargetFieldOptions($entity_type_id) {
-    if ($entity_type_id !== 'node') {
-      return [];
-    }
-
-    $entity_type_manager = \Drupal::entityTypeManager();
-    $entity_field_manager = \Drupal::service('entity_field.manager');
-    $bundles = $entity_type_manager->getStorage('node_type')->loadMultiple();
-
-    $options = [];
-    foreach ($bundles as $bundle_id => $bundle) {
-      $field_definitions = $entity_field_manager->getFieldDefinitions($entity_type_id, $bundle_id);
-      $bundle_fields = [];
-
-      foreach ($field_definitions as $field_name => $field_def) {
-        if ($field_def->getType() === 'typed_identifier') {
-          $bundle_fields[$field_name] = $field_def->getLabel();
-        }
-      }
-
-      // Only add optgroup if this bundle has typed_identifier fields.
-      if (!empty($bundle_fields)) {
-        $options[$bundle->label()] = $bundle_fields;
-      }
-    }
-
-    return $options;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function query() {
@@ -235,7 +144,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     $require_published = $this->options['require_published'];
 
     // Validate configuration. Only nodes supported.
-    if ($target_entity_type !== 'node' || empty($target_field)) {
+    if (!$this->query instanceof Sql || $target_entity_type !== 'node' || empty($target_field)) {
       return;
     }
 
@@ -245,8 +154,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     $source_urn_field = $source_field . '_urn';
 
     // Calculate target entity base table and key field.
-    $entity_type_manager = \Drupal::entityTypeManager();
-    $target_entity_definition = $entity_type_manager->getDefinition($target_entity_type);
+    $target_entity_definition = $this->entityTypeManager->getDefinition($target_entity_type);
     $target_base_table = $target_entity_definition->getDataTable() ?: $target_entity_definition->getBaseTable();
     $target_base_field = $target_entity_definition->getKey('id');
 
@@ -255,9 +163,7 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     $target_urn_field = $target_field . '_urn';
     $target_itemtype_field = $target_field . '_itemtype';
 
-    // Ensure the relationship's source table (source field table) is in the query.
-    // This call adds the source field table and returns its alias.
-    // removed $this->ensureMyTable();
+    // Ensure that the source field table is in the query, and get its alias.
     $source_alias = $this->query->ensureTable($source_field_table, $this->relationship);
 
     // Determine join type based on required option.
@@ -277,6 +183,12 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
           'value' => 0,
           'numeric' => TRUE,
         ],
+        // Identifiers that are not valid have no URN.
+        [
+          'field' => $target_urn_field,
+          'value' => '',
+          'operator' => '<>',
+        ],
       ],
     ];
 
@@ -289,12 +201,11 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     }
 
     // Create the join and add the table to the query.
-    $first_join = \Drupal::service('plugin.manager.views.join')->createInstance('standard', $first_join_def);
+    $first_join = $this->joinManager->createInstance('standard', $first_join_def);
     $target_field_alias = $this->query->addTable($target_field_table, $this->relationship, $first_join);
 
     // SECOND JOIN: Target field table to target entity base table.
     // This is the join that exposes the related entity's fields.
-
     // Build join definition.
     $second_join_def = [
       'table' => $target_base_table,
@@ -324,10 +235,10 @@ class TypedIdentifierRelationship extends RelationshipPluginBase {
     }
 
     // Create the join.
-    $second_join = \Drupal::service('plugin.manager.views.join')->createInstance('standard', $second_join_def);
+    $second_join = $this->joinManager->createInstance('standard', $second_join_def);
 
     // Build the alias following Drupal's standard pattern.
-    // Format: {target_base_table}_{source_field_table}
+    // Format: {target_base_table}_{source_field_table}.
     $relationship_alias = $target_base_table . '_' . $source_field_table;
 
     // Use addRelationship() to register this and make fields available.

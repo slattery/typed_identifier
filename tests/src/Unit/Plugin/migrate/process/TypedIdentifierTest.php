@@ -5,21 +5,57 @@ declare(strict_types=1);
 namespace Drupal\Tests\typed_identifier\Unit\Plugin\migrate\process;
 
 use Drupal\migrate\MigrateException;
+use Drupal\migrate\Row;
 use Drupal\Tests\migrate\Unit\process\MigrateProcessTestCase;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
 use Drupal\typed_identifier\Plugin\migrate\process\TypedIdentifier;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the typed_identifier process plugin.
- *
- * @group typed_identifier
- * @coversDefaultClass \Drupal\typed_identifier\Plugin\migrate\process\TypedIdentifier
  */
+#[Group('typed_identifier')]
+#[CoversClass(TypedIdentifier::class)]
 class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
+   * Creates the plugin, with DOI and generic as the only identifier types.
+   */
+  protected function createPlugin(array $configuration): TypedIdentifier {
+    $manager = $this->createStub(IdentifierTypePluginManager::class);
+    $manager->method('hasDefinition')->willReturnCallback(fn (string $id): bool => in_array($id, ['doi', 'generic']));
+    return new TypedIdentifier($configuration, 'typed_identifier', [], $manager);
+  }
+
+  /**
+   * Tests a configuration with the names of source properties.
+   */
+  public function testTransformWithSourceProperties(): void {
+    $source = [
+      'id' => 1,
+      'doi' => 'https://doi.org/10.1234/x',
+      'my_type' => 'isbn',
+      'my_value' => '9780123456789',
+      'empty' => '',
+    ];
+    $row = new Row($source, ['id' => ['type' => 'integer']]);
+    $transform = fn (string $type, string $value): array => array_values(
+      $this->createPlugin(['itemtype' => $type, 'itemvalue' => $value])->transform(NULL, $this->migrateExecutable, $row, 'destination_property')
+    );
+    // "doi" is both a type and a source property.
+    $this->assertSame(['doi', 'https://doi.org/10.1234/x'], $transform('doi', 'doi'));
+    $this->assertSame(['isbn', '9780123456789'], $transform('my_type', 'my_value'));
+    $this->assertSame(['generic:arxiv', 'fixed'], $transform('generic:arxiv', 'fixed'));
+
+    $this->expectException(MigrateException::class);
+    $this->expectExceptionMessage('itemvalue is empty');
+    $transform('doi', 'empty');
+  }
+
+  /**
    * Tests transformation with static values in configuration.
-   *
-   * @covers ::transform
    */
   public function testTransformWithStaticConfiguration(): void {
     $configuration = [
@@ -27,7 +63,7 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
       'itemvalue' => '10.1234/example',
     ];
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $result = $plugin->transform(NULL, $this->migrateExecutable, $this->row, 'destination_property');
 
     $expected = [
@@ -40,8 +76,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation with static values for both itemtype and itemvalue.
-   *
-   * @covers ::transform
    */
   public function testTransformWithStaticValues(): void {
     $configuration = [
@@ -49,7 +83,7 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
       'itemvalue' => '978-3-16-148410-0',
     ];
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $result = $plugin->transform(NULL, $this->migrateExecutable, $this->row, 'destination_property');
 
     $expected = [
@@ -65,8 +99,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
    *
    * This simulates how the plugin works within sub_process where the value
    * is an array item and configuration references keys in that array.
-   *
-   * @covers ::transform
    */
   public function testTransformWithSubProcess(): void {
     $configuration = [
@@ -79,7 +111,7 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
       'value' => '0000-0001-2345-6789',
     ];
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $result = $plugin->transform($value, $this->migrateExecutable, $this->row, 'destination_property');
 
     $expected = [
@@ -92,15 +124,13 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation using pipeline value as itemvalue.
-   *
-   * @covers ::transform
    */
   public function testTransformWithPipelineValue(): void {
     $configuration = [
       'itemtype' => 'doi',
     ];
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $result = $plugin->transform('https://doi.org/10.5678/test', $this->migrateExecutable, $this->row, 'destination_property');
 
     $expected = [
@@ -113,8 +143,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests transformation with value array containing itemtype/itemvalue.
-   *
-   * @covers ::transform
    */
   public function testTransformWithValueArray(): void {
     $value = [
@@ -122,7 +150,7 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
       'itemvalue' => '978-3-16-148410-0',
     ];
 
-    $plugin = new TypedIdentifier([], 'typed_identifier', []);
+    $plugin = $this->createPlugin([]);
     $result = $plugin->transform($value, $this->migrateExecutable, $this->row, 'destination_property');
 
     $expected = [
@@ -135,8 +163,6 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
 
   /**
    * Tests exception when itemtype is not available.
-   *
-   * @covers ::transform
    */
   public function testTransformWithoutItemtype(): void {
     $configuration = [
@@ -146,14 +172,12 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
     $this->expectException(MigrateException::class);
     $this->expectExceptionMessage('itemtype" must be specified');
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $plugin->transform(NULL, $this->migrateExecutable, $this->row, 'destination_property');
   }
 
   /**
    * Tests exception when itemtype is empty.
-   *
-   * @covers ::transform
    */
   public function testTransformWithEmptyItemtype(): void {
     $configuration = [
@@ -164,14 +188,12 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
     $this->expectException(MigrateException::class);
     $this->expectExceptionMessage('The itemtype value is empty');
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $plugin->transform(NULL, $this->migrateExecutable, $this->row, 'destination_property');
   }
 
   /**
    * Tests exception when itemvalue is empty.
-   *
-   * @covers ::transform
    */
   public function testTransformWithEmptyItemvalue(): void {
     $configuration = [
@@ -182,14 +204,12 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
     $this->expectException(MigrateException::class);
     $this->expectExceptionMessage('itemvalue is empty');
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $plugin->transform(NULL, $this->migrateExecutable, $this->row, 'destination_property');
   }
 
   /**
    * Tests exception when itemvalue cannot be determined from array.
-   *
-   * @covers ::transform
    */
   public function testTransformWithArrayMissingItemvalue(): void {
     $configuration = [
@@ -203,23 +223,21 @@ class TypedIdentifierTest extends MigrateProcessTestCase {
     $this->expectException(MigrateException::class);
     $this->expectExceptionMessage('itemvalue" must be specified');
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $plugin->transform($value, $this->migrateExecutable, $this->row, 'destination_property');
   }
 
   /**
    * Tests transformation with various identifier types.
-   *
-   * @covers ::transform
-   * @dataProvider provideIdentifierTypes
    */
+  #[DataProvider('provideIdentifierTypes')]
   public function testTransformWithVariousTypes(string $itemtype, string $itemvalue): void {
     $configuration = [
       'itemtype' => $itemtype,
       'itemvalue' => $itemvalue,
     ];
 
-    $plugin = new TypedIdentifier($configuration, 'typed_identifier', []);
+    $plugin = $this->createPlugin($configuration);
     $result = $plugin->transform(NULL, $this->migrateExecutable, $this->row, 'destination_property');
 
     $expected = [

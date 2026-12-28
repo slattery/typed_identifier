@@ -49,6 +49,10 @@ $parser->parse('openalex:W00000000');
 $parser->parse('doi:10.1234/example');
 // Returns: ['itemtype' => 'doi', 'itemvalue' => '10.1234/example']
 
+// "urn:" is part of the value
+$parser->parse('urn:isbn:0451450523');
+// Returns: ['itemtype' => 'urn', 'itemvalue' => 'urn:isbn:0451450523']
+
 // Case insensitive for plugin ID
 $parser->parse('ORCID:0000-0001-2345-6789');
 // Returns: ['itemtype' => 'orcid', 'itemvalue' => '0000-0001-2345-6789']
@@ -65,8 +69,8 @@ $parser->parse('https://doi.org/10.1234/example');
 $parser->parse('https://orcid.org/0000-0001-2345-6789');
 // Returns: ['itemtype' => 'orcid', 'itemvalue' => '0000-0001-2345-6789']
 
-$parser->parse('https://isbnsearch.org/isbn/978-3-16-148410-0');
-// Returns: ['itemtype' => 'isbn', 'itemvalue' => '978-3-16-148410-0']
+$parser->parse('https://isbnsearch.org/isbn/9783161484100');
+// Returns: ['itemtype' => 'isbn', 'itemvalue' => '9783161484100']
 ```
 
 ### 3. URL Format with HTTP Prefix (Also Works)
@@ -96,6 +100,8 @@ $parser->parse('0000-0001-2345-6789');
 // (if this matches ORCID regex)
 ```
 
+Some patterns overlap: a number can be a PubMed, Scopus or UPI identifier, and any word can be a NetID. Which type is returned for these is not defined, so don't rely on it for bare values.
+
 ## Return Values
 
 ### Success
@@ -110,7 +116,7 @@ Returns an array with two keys:
 ### No Match
 Returns `NULL` if no identifier type matches:
 ```php
-$result = $parser->parse('unknown_format_xyz');
+$result = $parser->parse('unknown format');
 // Returns: NULL
 ```
 
@@ -227,7 +233,7 @@ use Drupal\Core\Controller\ControllerBase;
 
 class MyController extends ControllerBase {
   public function processAction() {
-    $parser = $this->container()->get('typed_identifier.parser');
+    $parser = \Drupal::service('typed_identifier.parser');
     $result = $parser->parse($some_input);
     // ...
   }
@@ -243,7 +249,7 @@ The parser can detect any identifier type plugin, including:
 - `orcid` - Open Researcher and Contributor IDs
 - `isbn` - International Standard Book Numbers
 - `issn` - International Standard Serial Numbers
-- `pubmed` - PubMed identifiers
+- `pmid` - PubMed identifiers
 - `researcherid` - Web of Science ResearcherID
 - `scopus` - Scopus Author Identifiers
 - `urn` - Uniform Resource Names

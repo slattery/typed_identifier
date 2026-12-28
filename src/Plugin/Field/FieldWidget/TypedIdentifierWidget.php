@@ -2,22 +2,36 @@
 
 namespace Drupal\typed_identifier\Plugin\Field\FieldWidget;
 
+use Drupal\Core\Field\Attribute\FieldWidget;
+use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
+use Drupal\typed_identifier\Plugin\Field\FieldType\TypedIdentifierItem;
+use Drupal\typed_identifier\Plugin\IdentifierType\GenericIdentifierType;
 
 /**
  * Provides a widget for typed identifier fields.
- *
- * @FieldWidget(
- *   id = "typed_identifier_widget",
- *   label = @Translation("Typed Identifier"),
- *   field_types = {
- *     "typed_identifier"
- *   }
- * )
  */
+#[FieldWidget(
+  id: 'typed_identifier_widget',
+  label: new TranslatableMarkup('Typed Identifier'),
+  field_types: ['typed_identifier'],
+)]
 class TypedIdentifierWidget extends WidgetBase {
+
+  public function __construct(
+    string $plugin_id,
+    mixed $plugin_definition,
+    FieldDefinitionInterface $field_definition,
+    array $settings,
+    array $third_party_settings,
+    protected IdentifierTypePluginManager $identifierTypeManager,
+  ) {
+    parent::__construct($plugin_id, $plugin_definition, $field_definition, $settings, $third_party_settings);
+  }
 
   /**
    * {@inheritdoc}
@@ -66,96 +80,38 @@ class TypedIdentifierWidget extends WidgetBase {
    * {@inheritdoc}
    */
   public function formElement(FieldItemListInterface $items, $delta, array $element, array &$form, FormStateInterface $form_state) {
-    $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-    $definitions = $plugin_manager->getDefinitions();
+    $item = $items[$delta];
+    $settings = $this->fieldDefinition->getSettings();
+    $options = $this->identifierTypeManager->getOptions();
 
-    // Get allowed types from field settings.
-    $allowed_types = $this->fieldDefinition->getSetting('allowed_identifier_types');
-    // All keys are present, set with 0 for disabled so filter away empties
-    $allowed_types = array_filter($allowed_types);
-
-    // Build options list for select dropdown.
-    $options = ['' => $this->t('- Select -')];
-    $has_generic = FALSE;
-
-    foreach ($definitions as $id => $definition) {
-      // If allowed types is set, only include those types.
-      if (!empty($allowed_types) && !in_array($id, $allowed_types)) {
-        continue;
-      }
-
-      // Track if generic type is included.
-      if ($id === 'generic') {
-        $has_generic = TRUE;
-      }
-
-      $options[$id] = $definition['label'];
+    // The setting has all types, with the value 0 for those not allowed. If
+    // none is selected, all are allowed.
+    $allowed_types = array_filter($settings['allowed_identifier_types'] ?? []);
+    if ($allowed_types) {
+      $options = array_intersect_key($options, array_flip($allowed_types));
     }
 
-    // If generic type is included, expand it with custom labels.
-    if ($has_generic) {
-      $custom_labels = $this->fieldDefinition->getSetting('custom_generic_labels');
-
-      // Handle case where labels are incorrectly stored as string.
-      // Parse it temporarily until the field settings are re-saved.
-      if (is_string($custom_labels) && !empty($custom_labels)) {
-        $parsed_labels = [];
-        $lines = preg_split('/\r\n|\r|\n/', trim($custom_labels));
-        foreach ($lines as $line) {
-          $line = trim($line);
-          if (empty($line)) {
-            continue;
-          }
-          $parts = explode('|', $line, 2);
-          if (count($parts) === 2) {
-            $parsed_labels[] = [
-              'key' => trim($parts[0]),
-              'label' => trim($parts[1]),
-            ];
-          }
-        }
-        $custom_labels = $parsed_labels;
+    // Replace the generic type with the custom labels. Without labels, there is
+    // no option for it, because "Custom" alone would not mean anything.
+    $custom_types = [];
+    if (isset($options['generic'])) {
+      foreach (GenericIdentifierType::getCustomLabels($settings) as $custom) {
+        $options['generic:' . $custom['key']] = $this->t('Custom: @label', ['@label' => $custom['label']]);
+        $custom_types['generic:' . GenericIdentifierType::sanitizeKey($custom['key'])] ??= 'generic:' . $custom['key'];
       }
-
-      if (!empty($custom_labels) && is_array($custom_labels)) {
-        // Remove the base 'generic' option since we're replacing it with
-        // specific custom label options.
-        unset($options['generic']);
-
-        // Add each custom label as a separate option.
-        foreach ($custom_labels as $custom) {
-          if (isset($custom['key']) && isset($custom['label'])) {
-            $option_value = 'generic:' . $custom['key'];
-            $option_label = $this->t('Custom: @label', ['@label' => $custom['label']]);
-            $options[$option_value] = $option_label;
-          }
-        }
-      }
-      else {
-        // No custom labels configured - hide the generic option entirely
-        // to avoid confusing users with an unconfigured "Custom" type.
-        unset($options['generic']);
-      }
+      unset($options['generic']);
     }
 
-    // Determine default value for itemtype.
-    $default_itemtype = $items[$delta]->itemtype ?? '';
-
-    // If the stored itemtype is 'generic', we need to determine which custom
-    // label was used by examining the URN field.
-    if ($default_itemtype === 'generic' && !empty($items[$delta]->urn)) {
-      $urn = $items[$delta]->urn;
-      // URN format: 'generic:key:value' or 'generic:value'.
-      if (preg_match('/^generic:([^:]+):/', $urn, $matches)) {
-        // Reconstruct the compound value for the dropdown.
-        $default_itemtype = 'generic:' . $matches[1];
-      }
+    // For a stored generic identifier, the URN has the key of the label.
+    $default_itemtype = $item->itemtype ?? '';
+    if ($item instanceof TypedIdentifierItem && $default_itemtype === 'generic' && preg_match('/^generic:[^:]+(?=:)/', (string) $item->urn, $matches)) {
+      $default_itemtype = $custom_types[$matches[0]] ?? $matches[0];
     }
 
     $element['itemtype'] = [
       '#type' => 'select',
       '#title' => $this->t('Identifier Type'),
-      '#options' => $options,
+      '#options' => ['' => $this->t('- Select -')] + $options,
       '#default_value' => $default_itemtype,
       '#required' => $element['#required'],
     ];
@@ -163,20 +119,17 @@ class TypedIdentifierWidget extends WidgetBase {
     $element['itemvalue'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Identifier Value'),
-      '#default_value' => $items[$delta]->itemvalue ?? '',
+      '#default_value' => $item->itemvalue ?? '',
       '#required' => $element['#required'],
       '#placeholder' => $this->getSetting('placeholder_itemvalue'),
       '#maxlength' => 255,
     ];
 
-    // Add help text showing allowed identifier types.
-    if (!empty($options) && count($options) > 1) {
-      // Remove the '- Select -' option from the display list.
-      $allowed_type_labels = array_slice($options, 1);
-      $allowed_types_text = implode(', ', $allowed_type_labels);
-      $element['#description'] = $this->t('Allowed Types: @types', [
-        '@types' => $allowed_types_text,
-      ]);
+    // Add help text showing allowed identifier types. It is shown below the
+    // table of a field with several values.
+    // @see typed_identifier_preprocess_field_multiple_value_form()
+    if ($options) {
+      $element['#description'] = $this->t('Allowed Types: @types', ['@types' => implode(', ', $options)]);
     }
 
     return $element;

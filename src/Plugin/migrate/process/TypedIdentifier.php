@@ -2,11 +2,13 @@
 
 namespace Drupal\typed_identifier\Plugin\migrate\process;
 
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\migrate\Attribute\MigrateProcess;
-use Drupal\migrate\MigrateExecutableInterface;
 use Drupal\migrate\MigrateException;
+use Drupal\migrate\MigrateExecutableInterface;
 use Drupal\migrate\ProcessPluginBase;
 use Drupal\migrate\Row;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
 
 /**
  * Transforms data into typed_identifier field format.
@@ -16,17 +18,19 @@ use Drupal\migrate\Row;
  * will automatically normalize URLs, validate values, and generate the URN.
  *
  * Available configuration keys:
- * - itemtype: The identifier type plugin ID (e.g., 'doi', 'orcid', 'isbn').
- *   Can be a static string or a source property name.
- * - itemvalue: The identifier value. Can be a static string, source property
- *   name, or the current source value if not specified.
+ * - itemtype: The identifier type plugin ID (e.g., 'doi', 'orcid', 'isbn'), or
+ *   the name of a source property that has it. For custom types, add the key of
+ *   the label: 'generic:key'.
+ * - itemvalue: (optional) The name of the source property that has the
+ *   identifier, or the identifier itself if there is no such property. If not
+ *   set, the value from the pipeline is used.
  *
- * NOTE: generic typed values are not supported, other types with plugins are
- *   attempted.
+ * A row without a type or an identifier fails. Use skip_on_empty before this
+ * plugin if that is not an error.
  *
  * Examples:
  *
- * Simple example with static itemtype:
+ * With a fixed type:
  * @code
  * process:
  *   field_doi:
@@ -35,7 +39,7 @@ use Drupal\migrate\Row;
  *     itemvalue: source_doi_value
  * @endcode
  *
- * Dynamic itemtype from source data:
+ * With the type from the source:
  * @code
  * process:
  *   field_identifiers:
@@ -44,28 +48,29 @@ use Drupal\migrate\Row;
  *     itemvalue: source_identifier_value
  * @endcode
  *
- * Multi-value field using sub_process:
+ * With the value from the pipeline:
+ * @code
+ * process:
+ *   field_doi:
+ *     -
+ *       plugin: skip_on_empty
+ *       method: process
+ *       source: doi_url
+ *     -
+ *       plugin: typed_identifier
+ *       itemtype: doi
+ * @endcode
+ *
+ * For a source property with a list of arrays, each with a 'type' and a
+ * 'value', sub_process is enough:
  * @code
  * process:
  *   field_identifiers:
  *     plugin: sub_process
  *     source: identifier_array
  *     process:
- *       plugin: typed_identifier
  *       itemtype: type
  *       itemvalue: value
- * @endcode
- *
- * Using current source value as itemvalue:
- * @code
- * process:
- *   field_doi:
- *     -
- *       plugin: get
- *       source: doi_url
- *     -
- *       plugin: typed_identifier
- *       itemtype: doi
  * @endcode
  *
  * The field will automatically:
@@ -80,7 +85,16 @@ use Drupal\migrate\Row;
   id: "typed_identifier",
   handle_multiples: FALSE,
 )]
-class TypedIdentifier extends ProcessPluginBase {
+class TypedIdentifier extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected IdentifierTypePluginManager $identifierTypeManager,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
 
   /**
    * {@inheritdoc}
@@ -125,6 +139,18 @@ class TypedIdentifier extends ProcessPluginBase {
       if (is_string($itemvalue) && isset($value[$itemvalue])) {
         $itemvalue = $value[$itemvalue];
       }
+    }
+
+    // Otherwise, they can be the names of source properties. An identifier type
+    // is never read as such a name, because a source can have a property "doi".
+    if (isset($this->configuration['itemtype']) && $itemtype === $this->configuration['itemtype']) {
+      $is_type = $this->identifierTypeManager->hasDefinition(explode(':', $itemtype, 2)[0]);
+      if (!$is_type && $row->hasSourceProperty($itemtype)) {
+        $itemtype = $row->getSourceProperty($itemtype);
+      }
+    }
+    if (isset($this->configuration['itemvalue']) && $itemvalue === $this->configuration['itemvalue'] && $row->hasSourceProperty($itemvalue)) {
+      $itemvalue = $row->getSourceProperty($itemvalue);
     }
 
     // Validate that both values are present and not empty.

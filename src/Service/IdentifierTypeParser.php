@@ -14,21 +14,12 @@ use Drupal\typed_identifier\IdentifierTypePluginManager;
 class IdentifierTypeParser {
 
   /**
-   * The identifier type plugin manager.
-   *
-   * @var \Drupal\typed_identifier\IdentifierTypePluginManager
-   */
-  protected $pluginManager;
-
-  /**
    * Constructs the IdentifierTypeParser.
    *
-   * @param \Drupal\typed_identifier\IdentifierTypePluginManager $plugin_manager
+   * @param \Drupal\typed_identifier\IdentifierTypePluginManager $pluginManager
    *   The identifier type plugin manager.
    */
-  public function __construct(IdentifierTypePluginManager $plugin_manager) {
-    $this->pluginManager = $plugin_manager;
-  }
+  public function __construct(protected IdentifierTypePluginManager $pluginManager) {}
 
   /**
    * Parse a string to identify its type and value.
@@ -37,7 +28,7 @@ class IdentifierTypeParser {
    * and normalized itemvalue. Returns NULL if no match found.
    *
    * Supported formats:
-   * - URN: "openalex:W00000000" or "openalex:W00000000"
+   * - URN: "openalex:W00000000" or "OPENALEX:W00000000"
    * - URL (HTTPS): "https://openalex.org/W00000000"
    * - URL (HTTP): "http://openalex.org/W00000000"
    * - Prefixed key: "id:https://openalex.org/W00000000"
@@ -56,7 +47,7 @@ class IdentifierTypeParser {
     }
 
     // Attempt to match by URN format first (highest confidence).
-    // E.g., "openalex:W123456" or "doi:10.1234/example"
+    // E.g., "openalex:W123456" or "doi:10.1234/example".
     $result = $this->matchByUrn($input);
     if ($result) {
       return $result;
@@ -69,8 +60,16 @@ class IdentifierTypeParser {
       return $result;
     }
 
+    // Attempt to match without a key in front of the identifier.
+    // E.g., "id:https://openalex.org/W123456".
+    [, $rest] = explode(':', $input, 2) + [1 => ''];
+    $result = $this->matchByUrn($rest) ?? $this->matchByPrefix($rest);
+    if ($result) {
+      return $result;
+    }
+
     // Attempt to match by regex validation (lower confidence).
-    // E.g., bare IDs like "W123456"
+    // E.g., bare IDs like "W123456".
     $result = $this->matchByRegex($input);
     if ($result) {
       return $result;
@@ -106,7 +105,7 @@ class IdentifierTypeParser {
     if ($this->pluginManager->hasDefinition($potential_type) && $potential_type !== 'generic') {
       return [
         'itemtype' => $potential_type,
-        'itemvalue' => $potential_value,
+        'itemvalue' => $this->pluginManager->createInstance($potential_type)->normalize($value),
       ];
     }
 
@@ -141,25 +140,12 @@ class IdentifierTypeParser {
         continue;
       }
 
-      // Check exact prefix match (HTTPS).
-      if (str_starts_with($value, $prefix)) {
-        $itemvalue = substr($value, strlen($prefix));
+      // The prefix can also start with "http://".
+      if (str_starts_with($value, $prefix) || str_starts_with($value, str_replace('https://', 'http://', $prefix))) {
         return [
           'itemtype' => $plugin_id,
-          'itemvalue' => $itemvalue,
+          'itemvalue' => $plugin->normalize($value),
         ];
-      }
-
-      // Check HTTP variant of prefix.
-      if (str_contains($prefix, 'https://')) {
-        $http_prefix = str_replace('https://', 'http://', $prefix);
-        if (str_starts_with($value, $http_prefix)) {
-          $itemvalue = substr($value, strlen($http_prefix));
-          return [
-            'itemtype' => $plugin_id,
-            'itemvalue' => $itemvalue,
-          ];
-        }
       }
     }
 
@@ -171,7 +157,7 @@ class IdentifierTypeParser {
    *
    * Tries regex validation against each plugin to identify the type.
    * This is lower confidence than URN or prefix matching as it may match
-   * multiple types.
+   * multiple types. Which of them is returned is not defined.
    *
    * @param string $value
    *   The value to match.
@@ -197,7 +183,7 @@ class IdentifierTypeParser {
       }
 
       // Test if value matches regex.
-      if (preg_match('/' . $regex . '/', $value)) {
+      if ($plugin->validate($value)) {
         return [
           'itemtype' => $plugin_id,
           'itemvalue' => $value,
