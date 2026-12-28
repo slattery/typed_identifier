@@ -1,0 +1,95 @@
+# Views plugins schema
+views.argument.typed_identifier_entity_match:
+  type: views_argument
+  label: 'Typed Identifier entity match'
+  mapping:
+    identifier_type:
+      type: string
+      label: 'Identifier type to match'
+    source_entity_type:
+      type: string
+      label: 'Source entity type'
+    source_field:
+      type: string
+      label: 'Source field'
+    match_all:
+      type: boolean
+      label: 'Match all values'
+    require_published:
+      type: boolean
+      label: 'Require published source content'
+
+views.field.typed_identifier_itemtype:
+  type: views_field
+  label: 'Typed Identifier type'
+  mapping:
+    display_format:
+      type: string
+      label: 'Display format'
+    filter_types:
+      type: sequence
+      label: 'Filter by identifier types'
+      sequence:
+        type: string
+        label: 'Identifier type'
+
+views.field.typed_identifier_itemvalue:
+  type: views_field
+  label: 'Typed Identifier value'
+  mapping:
+    display_format:
+      type: string
+      label: 'Display format'
+    display_as_link:
+      type: boolean
+      label: 'Display as link'
+    filter_types:
+      type: sequence
+      label: 'Filter by identifier types'
+      sequence:
+        type: string
+        label: 'Identifier type'
+
+views.filter.typed_identifier_exists:
+  type: views_filter
+  label: 'Typed Identifier exists in other entity'
+  mapping:
+    target_entity_type:
+      type: string
+      label: 'Target entity type'
+    target_bundle:
+      type: string
+      label: 'Target bundle'
+    target_field:
+      type: string
+      label: 'Target field'
+    identifier_type:
+      type: string
+      label: 'Identifier type'
+    require_published:
+      type: boolean
+      label: 'Limit to published content only'
+
+views.filter.typed_identifier_itemtype:
+  type: views.filter.in_operator
+  label: 'Typed Identifier type'
+
+views.relationship.typed_identifier_relationship:
+  type: views_relationship
+  label: 'Typed Identifier relationship'
+  mapping:
+    identifier_type:
+      type: string
+      label: 'Identifier type'
+    target_entity_type:
+      type: string
+      label: 'Target entity type'
+    target_bundle:
+      type: string
+      label: 'Target bundle'
+    target_field:
+      type: string
+      label: 'Target field'
+    require_published:
+      type: boolean
+      label: 'Require published content'

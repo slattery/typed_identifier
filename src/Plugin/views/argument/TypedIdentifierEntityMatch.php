@@ -2,9 +2,17 @@
 
 namespace Drupal\typed_identifier\Plugin\views\argument;
 
+use Drupal\Core\Database\Connection;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
+use Drupal\typed_identifier\Plugin\Field\FieldType\TypedIdentifierItem;
+use Drupal\typed_identifier\Service\TypedIdentifierFieldOptions;
 use Drupal\views\Attribute\ViewsArgument;
 use Drupal\views\Plugin\views\argument\ArgumentPluginBase;
+use Drupal\views\Plugin\views\query\Sql;
 
 /**
  * Contextual filter for matching typed identifier values from an entity.
@@ -31,6 +39,18 @@ use Drupal\views\Plugin\views\argument\ArgumentPluginBase;
 #[ViewsArgument('typed_identifier_entity_match')]
 class TypedIdentifierEntityMatch extends ArgumentPluginBase {
 
+  public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected IdentifierTypePluginManager $identifierTypeManager,
+    protected TypedIdentifierFieldOptions $fieldOptions,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected Connection $database,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
+
   /**
    * {@inheritdoc}
    */
@@ -50,31 +70,21 @@ class TypedIdentifierEntityMatch extends ArgumentPluginBase {
   public function buildOptionsForm(&$form, FormStateInterface $form_state) {
     parent::buildOptionsForm($form, $form_state);
 
-    // Get available identifier types.
-    $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-    $definitions = $plugin_manager->getDefinitions();
-
-    $identifier_options = [];
-    foreach ($definitions as $id => $definition) {
-      $identifier_options[$id] = $definition['label'];
-    }
-
     $form['identifier_type'] = [
       '#type' => 'select',
       '#title' => $this->t('Identifier type to match'),
       '#description' => $this->t('Select a specific identifier type to match only that type, or select "Any type" to match across all types.'),
-      '#options' => $identifier_options,
+      '#options' => $this->identifierTypeManager->getOptions(),
       '#empty_option' => $this->t('- Any type -'),
       '#default_value' => $this->options['identifier_type'],
       '#required' => FALSE,
     ];
 
     // Get available entity types.
-    $entity_type_manager = \Drupal::entityTypeManager();
-    $entity_types = $entity_type_manager->getDefinitions();
+    $entity_types = $this->entityTypeManager->getDefinitions();
     $entity_type_options = [];
     foreach ($entity_types as $id => $entity_type) {
-      if ($entity_type->entityClassImplements('\Drupal\Core\Entity\ContentEntityInterface')) {
+      if ($entity_type->entityClassImplements(ContentEntityInterface::class)) {
         $entity_type_options[$id] = $entity_type->getLabel();
       }
     }
@@ -89,7 +99,7 @@ class TypedIdentifierEntityMatch extends ArgumentPluginBase {
     ];
 
     // Get typed_identifier fields on source entity with optgroups by bundle.
-    $source_field_options = $this->getAllSourceFieldOptions($this->options['source_entity_type']);
+    $source_field_options = $this->fieldOptions->getFields($this->options['source_entity_type']);
 
     $form['source_field'] = [
       '#type' => 'select',
@@ -128,229 +138,93 @@ class TypedIdentifierEntityMatch extends ArgumentPluginBase {
   }
 
   /**
-   * Get typed_identifier fields for a given entity type.
-   *
-   * @param string $entity_type_id
-   *   The entity type ID.
-   *
-   * @return array
-   *   Array of field options.
-   */
-  protected function getSourceFieldOptions($entity_type_id) {
-    if (empty($entity_type_id)) {
-      return [];
-    }
-
-    $entity_field_manager = \Drupal::service('entity_field.manager');
-    $field_map = $entity_field_manager->getFieldMapByFieldType('typed_identifier');
-
-    $options = [];
-    if (isset($field_map[$entity_type_id])) {
-      foreach ($field_map[$entity_type_id] as $field_name => $field_info) {
-        $options[$field_name] = $field_name;
-      }
-    }
-
-    return $options;
-  }
-
-  /**
-   * Get ALL typed_identifier fields across all bundles for an entity type.
-   *
-   * Returns fields organized by bundle using optgroups.
-   *
-   * @param string $entity_type_id
-   *   The entity type ID.
-   *
-   * @return array
-   *   Array of field options organized by bundle (optgroups).
-   */
-  protected function getAllSourceFieldOptions($entity_type_id) {
-    if (empty($entity_type_id)) {
-      return [];
-    }
-
-    $entity_type_manager = \Drupal::entityTypeManager();
-    $entity_field_manager = \Drupal::service('entity_field.manager');
-
-    try {
-      $entity_type_def = $entity_type_manager->getDefinition($entity_type_id);
-      $bundle_entity_type_id = $entity_type_def->getBundleEntityType();
-
-      if (!$bundle_entity_type_id) {
-        // Entity type doesn't have bundles (e.g., user).
-        // Return flat list of fields.
-        return $this->getSourceFieldOptions($entity_type_id);
-      }
-
-      // Get all bundles for this entity type.
-      $bundle_storage = $entity_type_manager->getStorage($bundle_entity_type_id);
-      $bundles = $bundle_storage->loadMultiple();
-
-      $options = [];
-      foreach ($bundles as $bundle_id => $bundle) {
-        $field_definitions = $entity_field_manager->getFieldDefinitions(
-          $entity_type_id,
-          $bundle_id
-        );
-        $bundle_fields = [];
-
-        foreach ($field_definitions as $field_name => $field_def) {
-          if ($field_def->getType() === 'typed_identifier') {
-            $bundle_fields[$field_name] = $field_def->getLabel();
-          }
-        }
-
-        // Only add optgroup if this bundle has typed_identifier fields.
-        if (!empty($bundle_fields)) {
-          $options[$bundle->label()] = $bundle_fields;
-        }
-      }
-
-      return $options;
-    }
-    catch (\Exception $e) {
-      // If entity type doesn't exist or error occurs, return empty.
-      return [];
-    }
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function query($group_by = FALSE) {
     $this->ensureMyTable();
-
-    // Get configuration.
-    $identifier_type = $this->options['identifier_type'];
-    $source_entity_type = $this->options['source_entity_type'];
-    $source_field = $this->options['source_field'];
-    $match_all = $this->options['match_all'];
-    // Get the WHERE clause group (usually 0).
+    if (!$this->query instanceof Sql) {
+      return;
+    }
+    // Arguments have no group option, so this is the default group.
     $group = $this->options['group'] ?? 0;
-
-    // identifier_type can be empty (for "Any type" mode)
-    if (empty($source_entity_type) || empty($source_field)) {
-      // Exclude all results when configuration is missing.
+    $urns = $this->getUrns();
+    if (!$urns) {
+      // Without identifiers to match, there are no results.
       $this->query->addWhereExpression($group, '1 = 0');
       return;
     }
 
-    // Get the argument value (entity ID of the source entity).
-    $source_entity_id = $this->argument;
-
-    if (empty($source_entity_id) || !is_numeric($source_entity_id)) {
-      // No valid entity ID provided - exclude all results.
-      $this->query->addWhereExpression($group, '1 = 0');
-      return;
+    $urn_column = $this->definition['field_name'] . '_urn';
+    if ($this->options['match_all']) {
+      // The entity must have all URNs.
+      $subquery = $this->database->select($this->table, 'sub');
+      $subquery->addField('sub', 'entity_id');
+      $subquery->condition("sub.$urn_column", $urns, 'IN');
+      $subquery->groupBy('sub.entity_id');
+      $subquery->having("COUNT(DISTINCT sub.$urn_column) = :match_count", [':match_count' => count($urns)]);
+      $this->query->addWhere($group, "$this->tableAlias.entity_id", $subquery, 'IN');
     }
-
-    // Get require_published option.
-    $require_published = $this->options['require_published'];
-
-    // Load the source entity and get identifier values.
-    try {
-      $entity_storage = \Drupal::entityTypeManager()->getStorage($source_entity_type);
-      $source_entity = $entity_storage->load($source_entity_id);
-
-      if (!$source_entity || !$source_entity->hasField($source_field)) {
-        // Entity doesn't exist or doesn't have the field - exclude all results.
-        $this->query->addWhereExpression($group, '1 = 0');
-        return;
-      }
-
-      // Check if source entity is published when required.
-      if ($require_published && $source_entity_type === 'node') {
-        if (!$source_entity->isPublished()) {
-          // Source entity is not published - exclude all results.
-          $this->query->addWhereExpression($group, '1 = 0');
-          return;
-        }
-      }
-
-      // Gather URN values from the source entity.
-      // URNs are stored in lowercase for case-insensitive matching.
-      $urns = [];
-      foreach ($source_entity->get($source_field) as $item) {
-        // When identifier_type is empty, match ALL types ("Any type" mode).
-        // When identifier_type is set, match only that specific type.
-        $type_matches = empty($identifier_type) || $item->itemtype === $identifier_type;
-
-        if ($type_matches && !empty($item->urn)) {
-          $urns[] = $item->urn;
-        }
-      }
-
-      if (empty($urns)) {
-        // No matching identifiers found, exclude all results.
-        $this->query->addWhereExpression($group, '1 = 0');
-        return;
-      }
-
-      // Get the field name being filtered.
-      $field_name = $this->definition['field_name'];
-      $table_alias = $this->tableAlias;
-
-      if ($match_all) {
-        // Match ALL: Entity must have all URN values.
-        $match_count = count($urns);
-
-        // Add a WHERE condition that counts matching URN values.
-        $subquery = \Drupal::database()->select($this->table, 'sub');
-        $subquery->addField('sub', 'entity_id');
-        $subquery->condition('sub.' . $field_name . '_urn', $urns, 'IN');
-        $subquery->groupBy('sub.entity_id');
-        $subquery->having('COUNT(DISTINCT sub.' . $field_name . '_urn) = :match_count', [
-          ':match_count' => $match_count,
-        ]);
-
-        // Use the subquery in a WHERE IN condition.
-        $this->query->addWhere($group, "$table_alias.entity_id", $subquery, 'IN');
-      }
-      else {
-        // Match ANY: Entity can have any of the URN values.
-        // Simple IN clause - much faster than OR/AND conditions.
-        $this->query->addWhere($group, "$table_alias.{$field_name}_urn", $urns, 'IN');
-      }
-
+    else {
+      $this->query->addWhere($group, "$this->tableAlias.$urn_column", $urns, 'IN');
     }
-    catch (\Exception $e) {
-      // Log error and exclude all results.
-      \Drupal::logger('typed_identifier')->error('Error in TypedIdentifierEntityMatch: @message', [
-        '@message' => $e->getMessage(),
-      ]);
-      $this->query->addWhereExpression($group, '1 = 0');
+  }
+
+  /**
+   * Returns the entity from the argument.
+   *
+   * @return \Drupal\Core\Entity\ContentEntityInterface|null
+   *   The entity, or NULL if there is none.
+   */
+  protected function getSourceEntity(): ?ContentEntityInterface {
+    $entity_type_id = $this->options['source_entity_type'];
+    if (!is_numeric($this->argument) || !$this->entityTypeManager->hasDefinition($entity_type_id)) {
+      return NULL;
     }
+    $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($this->argument);
+    return $entity instanceof ContentEntityInterface ? $entity : NULL;
+  }
+
+  /**
+   * Returns the URNs to match.
+   *
+   * @return string[]
+   *   The different URNs of the source entity.
+   */
+  protected function getUrns(): array {
+    $source_field = $this->options['source_field'];
+    $entity = $this->getSourceEntity();
+    if (!$entity || !$source_field || !$entity->hasField($source_field)) {
+      return [];
+    }
+    if ($this->options['require_published'] && $entity instanceof EntityPublishedInterface && !$entity->isPublished()) {
+      return [];
+    }
+    $urns = [];
+    foreach ($entity->get($source_field) as $item) {
+      // Without an identifier type, all types match.
+      $type = $this->options['identifier_type'];
+      if ($item instanceof TypedIdentifierItem && $item->urn && (!$type || $item->itemtype === $type)) {
+        $urns[$item->urn] = $item->urn;
+      }
+    }
+    return array_values($urns);
   }
 
   /**
    * {@inheritdoc}
    */
   public function title() {
-    if (!empty($this->argument)) {
-      try {
-        $source_entity_type = $this->options['source_entity_type'];
-        $entity_storage = \Drupal::entityTypeManager()->getStorage($source_entity_type);
-        $source_entity = $entity_storage->load($this->argument);
-
-        if ($source_entity && $source_entity->hasField('title')) {
-          return $this->t('Matches identifiers from: @title', [
-            '@title' => $source_entity->label(),
-          ]);
-        }
-        elseif ($source_entity) {
-          return $this->t('Matches identifiers from: @type @id', [
-            '@type' => $source_entity_type,
-            '@id' => $this->argument,
-          ]);
-        }
-      }
-      catch (\Exception $e) {
-        // Fall through to default.
-      }
+    $entity = $this->getSourceEntity();
+    if (!$entity) {
+      return $this->t('Matching identifiers');
     }
-
-    return $this->t('Matching identifiers');
+    if ($entity->hasField('title')) {
+      return $this->t('Matches identifiers from: @title', ['@title' => $entity->label()]);
+    }
+    return $this->t('Matches identifiers from: @type @id', [
+      '@type' => $entity->getEntityTypeId(),
+      '@id' => $entity->id(),
+    ]);
   }
 
 }

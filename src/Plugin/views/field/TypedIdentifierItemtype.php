@@ -3,6 +3,7 @@
 namespace Drupal\typed_identifier\Plugin\views\field;
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\typed_identifier\IdentifierTypePluginManager;
 use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
 use Drupal\views\ResultRow;
@@ -12,6 +13,15 @@ use Drupal\views\ResultRow;
  */
 #[ViewsField('typed_identifier_itemtype')]
 class TypedIdentifierItemtype extends FieldPluginBase {
+
+  public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected IdentifierTypePluginManager $identifierTypeManager,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
 
   /**
    * {@inheritdoc}
@@ -39,19 +49,11 @@ class TypedIdentifierItemtype extends FieldPluginBase {
       '#default_value' => $this->options['display_format'],
     ];
 
-    // Get identifier type options for filtering.
-    $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-    $definitions = $plugin_manager->getDefinitions();
-    $type_options = [];
-    foreach ($definitions as $id => $definition) {
-      $type_options[$id] = $definition['label'];
-    }
-
     $form['filter_types'] = [
       '#type' => 'checkboxes',
       '#title' => $this->t('Filter by identifier types'),
       '#description' => $this->t('Select which identifier types to display. Leave empty to show all types. <strong>Note:</strong> This filters which VALUES are shown within the field, not which ROWS appear in the view.'),
-      '#options' => $type_options,
+      '#options' => $this->identifierTypeManager->getOptions(),
       '#default_value' => $this->options['filter_types'],
     ];
   }
@@ -72,21 +74,10 @@ class TypedIdentifierItemtype extends FieldPluginBase {
       return '';
     }
 
-    // If displaying as label, get the plugin label.
-    if ($this->options['display_format'] === 'label') {
-      $plugin_manager = \Drupal::service('plugin.manager.typed_identifier.identifier_type');
-      try {
-        $plugin = $plugin_manager->createInstance($value);
-        return $plugin->getLabel();
-      }
-      catch (\Exception $e) {
-        // Plugin not found, return raw value.
-        return $value;
-      }
+    if ($this->options['display_format'] === 'label' && $this->identifierTypeManager->hasDefinition($value)) {
+      $value = $this->identifierTypeManager->createInstance($value)->getLabel();
     }
-
-    // Return raw plugin ID.
-    return $value;
+    return $this->sanitizeValue($value);
   }
 
 }

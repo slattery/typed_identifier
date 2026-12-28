@@ -49,6 +49,7 @@ function typed_identifier_field_views_data(FieldStorageConfigInterface $field_st
       $base_field = $data[$table_name][$field_name . '_itemvalue']['field'] ?? [];
       $data[$table_name][$field_name . '_itemvalue']['field'] = [
         'id' => 'typed_identifier_itemvalue',
+        'additional fields' => ['itemtype' => ['field' => $field_name . '_itemtype']],
         'field_name' => $field_name,
         'entity_type' => $entity_type_id,
       ] + $base_field;
