@@ -5,6 +5,7 @@ namespace Drupal\typed_identifier;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
+use Drupal\typed_identifier\Attribute\IdentifierType;
 
 /**
  * Provides the IdentifierType plugin manager.
@@ -27,8 +28,10 @@ class IdentifierTypePluginManager extends DefaultPluginManager {
       'Plugin/IdentifierType',
       $namespaces,
       $module_handler,
-      'Drupal\typed_identifier\IdentifierTypeInterface',
-      'Drupal\typed_identifier\Annotation\IdentifierType'
+      IdentifierTypeInterface::class,
+      IdentifierType::class,
+      // For identifier types in other modules that still use annotations.
+      'Drupal\typed_identifier\Annotation\IdentifierType',
     );
 
     $this->alterInfo('typed_identifier_identifier_type_info');

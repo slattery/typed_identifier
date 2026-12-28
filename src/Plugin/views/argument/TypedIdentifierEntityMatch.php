@@ -3,6 +3,7 @@
 namespace Drupal\typed_identifier\Plugin\views\argument;
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\views\Attribute\ViewsArgument;
 use Drupal\views\Plugin\views\argument\ArgumentPluginBase;
 
 /**
@@ -26,9 +27,8 @@ use Drupal\views\Plugin\views\argument\ArgumentPluginBase;
  * Common mistake:
  * - DON'T add filter on source field (profile's field).
  * - DO add filter on target field (research output's field).
- *
- * @ViewsArgument("typed_identifier_entity_match")
  */
+#[ViewsArgument('typed_identifier_entity_match')]
 class TypedIdentifierEntityMatch extends ArgumentPluginBase {
 
   /**

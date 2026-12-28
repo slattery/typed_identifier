@@ -2,22 +2,21 @@
 
 namespace Drupal\typed_identifier\Plugin\Field\FieldFormatter;
 
+use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 
 /**
  * Formatter that displays prefix + itemvalue.
- *
- * @FieldFormatter(
- *   id = "typed_identifier_prefix",
- *   label = @Translation("Prefix"),
- *   field_types = {
- *     "typed_identifier"
- *   }
- * )
  */
+#[FieldFormatter(
+  id: 'typed_identifier_prefix',
+  label: new TranslatableMarkup('Prefix'),
+  field_types: ['typed_identifier'],
+)]
 class TypedIdentifierPrefixFormatter extends FormatterBase {
 
   /**

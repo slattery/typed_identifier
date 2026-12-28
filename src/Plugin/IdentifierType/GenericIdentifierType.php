@@ -2,19 +2,18 @@
 
 namespace Drupal\typed_identifier\Plugin\IdentifierType;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\typed_identifier\Attribute\IdentifierType;
 use Drupal\typed_identifier\IdentifierTypePluginBase;
 
 /**
  * Provides a generic identifier type.
- *
- * @IdentifierType(
- *   id = "generic",
- *   label = @Translation("Custom"),
- *   prefix = "",
- *   validation_regex = "",
- *   description = @Translation("Custom identifier type with configurable labels")
- * )
  */
+#[IdentifierType(
+  id: 'generic',
+  label: new TranslatableMarkup('Custom'),
+  description: new TranslatableMarkup('Custom identifier type with configurable labels'),
+)]
 class GenericIdentifierType extends IdentifierTypePluginBase {
 
   /**

@@ -2,22 +2,23 @@
 
 namespace Drupal\typed_identifier\Plugin\Field\FieldType;
 
+use Drupal\Core\Field\Attribute\FieldType;
 use Drupal\Core\Field\FieldItemBase;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
 
 /**
  * Provides a field type for typed identifiers.
- *
- * @FieldType(
- *   id = "typed_identifier",
- *   label = @Translation("Typed Identifier"),
- *   description = @Translation("Store typed identifier pairs with validation."),
- *   default_widget = "typed_identifier_widget",
- *   default_formatter = "typed_identifier_prefix"
- * )
  */
+#[FieldType(
+  id: 'typed_identifier',
+  label: new TranslatableMarkup('Typed Identifier'),
+  description: new TranslatableMarkup('Store typed identifier pairs with validation.'),
+  default_widget: 'typed_identifier_widget',
+  default_formatter: 'typed_identifier_prefix',
+)]
 class TypedIdentifierItem extends FieldItemBase {
 
   /**

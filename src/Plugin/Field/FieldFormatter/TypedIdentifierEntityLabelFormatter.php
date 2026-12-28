@@ -3,10 +3,12 @@
 namespace Drupal\typed_identifier\Plugin\Field\FieldFormatter;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -14,15 +16,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * This formatter finds entities that share matching typed identifiers with the
  * current entity and displays their title as a link.
- *
- * @FieldFormatter(
- *   id = "typed_identifier_entity_label",
- *   label = @Translation("Entity Label/Link (via typed identifier)"),
- *   field_types = {
- *     "typed_identifier"
- *   }
- * )
  */
+#[FieldFormatter(
+  id: 'typed_identifier_entity_label',
+  label: new TranslatableMarkup('Entity Label/Link (via typed identifier)'),
+  field_types: ['typed_identifier'],
+)]
 class TypedIdentifierEntityLabelFormatter extends FormatterBase implements ContainerFactoryPluginInterface {
 
   /**

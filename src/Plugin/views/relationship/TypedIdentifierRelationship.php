@@ -3,15 +3,15 @@
 namespace Drupal\typed_identifier\Plugin\views\relationship;
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\views\Attribute\ViewsRelationship;
 use Drupal\views\Plugin\views\display\DisplayPluginBase;
 use Drupal\views\Plugin\views\relationship\RelationshipPluginBase;
 use Drupal\views\ViewExecutable;
 
 /**
  * Relationship handler for typed identifiers.
- *
- * @ViewsRelationship("typed_identifier_relationship")
  */
+#[ViewsRelationship('typed_identifier_relationship')]
 class TypedIdentifierRelationship extends RelationshipPluginBase {
 
   /**

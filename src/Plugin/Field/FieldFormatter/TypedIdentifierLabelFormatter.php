@@ -2,22 +2,21 @@
 
 namespace Drupal\typed_identifier\Plugin\Field\FieldFormatter;
 
+use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 
 /**
  * Formatter that displays label: itemvalue.
- *
- * @FieldFormatter(
- *   id = "typed_identifier_label",
- *   label = @Translation("Label"),
- *   field_types = {
- *     "typed_identifier"
- *   }
- * )
  */
+#[FieldFormatter(
+  id: 'typed_identifier_label',
+  label: new TranslatableMarkup('Label'),
+  field_types: ['typed_identifier'],
+)]
 class TypedIdentifierLabelFormatter extends FormatterBase {
 
   /**

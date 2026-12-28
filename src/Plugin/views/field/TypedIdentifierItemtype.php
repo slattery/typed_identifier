@@ -2,14 +2,15 @@
 
 namespace Drupal\typed_identifier\Plugin\views\field;
 
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
 use Drupal\views\ResultRow;
 
 /**
  * Field handler for typed identifier itemtype.
- *
- * @ViewsField("typed_identifier_itemtype")
  */
+#[ViewsField('typed_identifier_itemtype')]
 class TypedIdentifierItemtype extends FieldPluginBase {
 
   /**
@@ -25,7 +26,7 @@ class TypedIdentifierItemtype extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public function buildOptionsForm(&$form, \Drupal\Core\Form\FormStateInterface $form_state) {
+  public function buildOptionsForm(&$form, FormStateInterface $form_state) {
     parent::buildOptionsForm($form, $form_state);
 
     $form['display_format'] = [

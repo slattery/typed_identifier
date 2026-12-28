@@ -2,21 +2,20 @@
 
 namespace Drupal\typed_identifier\Plugin\Field\FieldWidget;
 
+use Drupal\Core\Field\Attribute\FieldWidget;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
  * Provides a widget for typed identifier fields.
- *
- * @FieldWidget(
- *   id = "typed_identifier_widget",
- *   label = @Translation("Typed Identifier"),
- *   field_types = {
- *     "typed_identifier"
- *   }
- * )
  */
+#[FieldWidget(
+  id: 'typed_identifier_widget',
+  label: new TranslatableMarkup('Typed Identifier'),
+  field_types: ['typed_identifier'],
+)]
 class TypedIdentifierWidget extends WidgetBase {
 
   /**

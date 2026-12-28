@@ -6,6 +6,7 @@ use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\views\Attribute\ViewsFilter;
 use Drupal\views\Plugin\views\filter\FilterPluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -14,9 +15,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * Uses an EXISTS subquery to efficiently filter entities that have matching
  * typed identifiers in a configurable target entity/field.
- *
- * @ViewsFilter("typed_identifier_exists")
  */
+#[ViewsFilter('typed_identifier_exists')]
 class TypedIdentifierExists extends FilterPluginBase {
 
   /**

@@ -13,7 +13,7 @@ class TypedIdentifierValidationValidator extends ConstraintValidator {
   /**
    * {@inheritdoc}
    */
-  public function validate($item, Constraint $constraint) {
+  public function validate(mixed $item, Constraint $constraint): void {
     $itemtype = $item->get('itemtype')->getValue();
     $itemvalue = $item->get('itemvalue')->getValue();
 

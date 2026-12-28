@@ -3,10 +3,12 @@
 namespace Drupal\typed_identifier\Plugin\Field\FieldFormatter;
 
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -14,15 +16,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  *
  * This formatter finds entities that share matching typed identifiers with the
  * current entity and renders them using a configured view mode.
- *
- * @FieldFormatter(
- *   id = "typed_identifier_entity",
- *   label = @Translation("Entity Reference (via typed identifier)"),
- *   field_types = {
- *     "typed_identifier"
- *   }
- * )
  */
+#[FieldFormatter(
+  id: 'typed_identifier_entity',
+  label: new TranslatableMarkup('Entity Reference (via typed identifier)'),
+  field_types: ['typed_identifier'],
+)]
 class TypedIdentifierEntityFormatter extends FormatterBase implements ContainerFactoryPluginInterface {
 
   /**

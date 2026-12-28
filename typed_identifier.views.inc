@@ -5,15 +5,18 @@
  * Provides Views data for the typed_identifier module.
  */
 
+use Drupal\field\FieldStorageConfigInterface;
+use Drupal\views\FieldViewsDataProvider;
+
 /**
  * Implements hook_field_views_data().
  */
-function typed_identifier_field_views_data(\Drupal\field\FieldStorageConfigInterface $field_storage) {
-  $data = views_field_default_views_data($field_storage);
+function typed_identifier_field_views_data(FieldStorageConfigInterface $field_storage) {
+  $data = \Drupal::service(FieldViewsDataProvider::class)->defaultFieldImplementation($field_storage);
   $field_name = $field_storage->getName();
   $entity_type_id = $field_storage->getTargetEntityTypeId();
 
-  foreach ($data as $table_name => $table_data) {
+  foreach (array_keys($data) as $table_name) {
     // Itemtype field handler.
     if (isset($data[$table_name][$field_name . '_itemtype'])) {
       $base_field = $data[$table_name][$field_name . '_itemtype']['field'] ?? [];
