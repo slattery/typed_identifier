@@ -26,7 +26,6 @@ abstract class TypedIdentifierTestBase extends KernelTestBase {
     'system',
     'user',
     'field',
-    'text',
     'filter',
     'node',
     'typed_identifier',
