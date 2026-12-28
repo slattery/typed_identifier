@@ -1,0 +1,22 @@
+---
+label: 'Adding identifiers to content'
+top_level: true
+related:
+  - typed_identifier.matching
+---
+{% set settings_link_text %}{% trans %}Typed Identifier Settings{% endtrans %}{% endset %}
+{% set settings_link = render_var(help_route_link(settings_link_text, 'typed_identifier.settings')) %}
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Add a field for identifiers such as ORCID, DOI and ISBN. Each identifier has a type and a value.{% endtrans %}</p>
+<h2>{% trans %}Adding the field{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}In <em>Manage fields</em> of a content type or another entity type, add a field of the type <em>Typed Identifier</em>.{% endtrans %}</li>
+  <li>{% trans %}In <em>Uniqueness scope</em>, choose where the same identifier may not be used twice: in the same content, or in all content of this type.{% endtrans %}</li>
+  <li>{% trans %}In <em>Allowed identifier types</em>, select the types that editors can choose. Without a selection, they can choose all.{% endtrans %}</li>
+  <li>{% trans %}For identifiers without a type of their own, enter <em>Custom labels</em>, one on each line: <code>arxiv|arXiv Preprint</code>. Editors can then choose <em>Custom: arXiv Preprint</em>.{% endtrans %}</li>
+  <li>{% trans %}In <em>Manage display</em>, choose how to show the identifiers, and which types.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Entering identifiers{% endtrans %}</h2>
+<p>{% trans %}Editors can enter the identifier alone, <code>10.1234/example</code>, or its address, <code>https://doi.org/10.1234/example</code>. Both are stored in the same way.{% endtrans %}</p>
+<h2>{% trans %}Choosing types for the whole site{% endtrans %}</h2>
+<p>{% trans %}In {{ settings_link }}, you can choose the types that are shown if none are selected in <em>Manage display</em>. The custom labels on that page have no effect: enter them in the settings of each field.{% endtrans %}</p>
