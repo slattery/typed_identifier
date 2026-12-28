@@ -1,5 +1,9 @@
 # URN Composite Field - Implementation Guide
 
+> This is a design note from before v3.0.0, kept for the reasons behind the
+> field. The code samples and steps are not up to date. See the
+> [README](../README.md) for how the module works now.
+
 **Status**: Ready for Implementation
 **Module**: typed_identifier
 **Target**: Add URN composite field for performance optimization

@@ -1,5 +1,9 @@
 # Generic Type Support for Unknown Identifiers
 
+> This is a design note from before v3.0.0, kept for the reasons behind the
+> field. The code samples and steps are not up to date. See the
+> [README](../README.md) for how the module works now.
+
 This guide explains how to handle identifier types during migration that don't have corresponding plugins in the typed_identifier module.
 
 ## Enhanced Generic Support (Per-Value Label Selection)

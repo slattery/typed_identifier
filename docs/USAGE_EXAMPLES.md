@@ -24,7 +24,7 @@ This document provides practical examples for using the Typed Identifier module.
    - Type: Typed Identifier
 3. Field settings:
    - Allowed identifier types: (leave empty for all)
-   - Enforce uniqueness: No
+   - Uniqueness scope: None
 4. Save and configure display
 
 ### Example 2: Restricted Field for Author IDs Only
@@ -36,9 +36,9 @@ This document provides practical examples for using the Typed Identifier module.
      - ✓ Scopus Author ID
      - ✓ ResearcherID
      - ✓ OpenAlex ID
-   - Enforce uniqueness: Yes
+   - Uniqueness scope: Bundle
 3. Widget settings:
-   - Item type selection: Dropdown
+   - Placeholder (value): Enter an identifier
 4. Manage display:
    - Formatter: Label + Prefix
    - Display as link: Yes
@@ -55,16 +55,13 @@ This document provides practical examples for using the Typed Identifier module.
 - Field: `field_researcher_ids`
 - Allowed types: ORCID, Scopus, ResearcherID, OpenAlex
 - Cardinality: Unlimited
-- Enforce uniqueness: Yes
+- Uniqueness scope: Bundle
 
 **Configuration:**
 ```
 Field Settings:
-  ✓ Enforce uniqueness
+  Uniqueness scope: Bundle
   Allowed types: orcid, scopus, researcherid, openalex
-
-Widget:
-  Display: Dropdown
 
 Formatter (Default display):
   Type: Label + Prefix
@@ -75,9 +72,9 @@ Formatter (Default display):
 **Result:**
 ```
 ORCID: https://orcid.org/0000-0003-4777-5172
-Scopus Author ID: https://www.scopus.com/authid/detail.uri?authorId=12345678900
+Scopus: https://www.scopus.com/authid/detail.uri?authorId=12345678900
 ResearcherID: https://www.webofscience.com/wos/author/record/A-1234-2023
-OpenAlex ID: https://openalex.org/A1234567890
+OpenAlex: https://openalex.org/A1234567890
 ```
 
 ---
@@ -91,16 +88,14 @@ OpenAlex ID: https://openalex.org/A1234567890
 - Field: `field_output_ids`
 - Allowed types: DOI, ISBN, ISSN, PubMed, URN
 - Cardinality: Unlimited
-- Enforce uniqueness: No (same article may appear in multiple systems)
+- Uniqueness scope: None
 
 **Configuration:**
 ```
 Field Settings:
-  Allowed types: doi, isbn, issn, pubmed, urn
+  Allowed types: doi, isbn, issn, pmid, urn
 
 Widget:
-  Display: Dropdown
-  Placeholder (type): Select identifier type
   Placeholder (value): Enter identifier value
 
 Formatter (Full content):
@@ -115,7 +110,7 @@ Formatter (Teaser):
 **Example Data:**
 ```
 Type: doi        Value: 10.1021/acs.joc.3c02691
-Type: pubmed     Value: 38234567
+Type: pmid       Value: 38234567
 Type: isbn       Value: 9780123456789
 ```
 
@@ -167,7 +162,7 @@ Type: isbn       Value: 9780123456789
 
 **Usage:**
 - `/publications/doi/10.1021/acs.joc.3c02691` - Shows articles with that DOI
-- `/publications/pubmed/38234567` - Shows articles with that PubMed ID
+- `/publications/pmid/38234567` - Shows articles with that PubMed ID
 - `/publications` - Shows all publications
 
 ### Example 3: Cross-Entity Relationship (Static JOIN)
@@ -210,9 +205,7 @@ Shows all published articles where the author's ORCID in `field_author_ids` matc
    - **Source entity type**: node
    - **Source field**: field_profile_typed_ids
    - **Match all values**: No (match ANY)
-   - **When the filter value is NOT available**:
-     - Action: **Display all results** (the plugin handles invalid cases automatically)
-   - **Provide default value**: Yes
+   - **When the filter value is NOT available**: Provide default value
      - Type: Content ID from URL
    - **Validator**: None (the plugin validates and excludes results for invalid entities)
 
@@ -288,11 +281,11 @@ $node = Node::create([
   'title' => 'My Article',
   'field_output_ids' => [
     ['itemtype' => 'doi', 'itemvalue' => '10.1021/acs.joc.3c02691'],
-    ['itemtype' => 'pubmed', 'itemvalue' => '38234567'],
+    ['itemtype' => 'pmid', 'itemvalue' => '38234567'],
   ],
 ]);
 
-// Validation happens automatically on save.
+// Saving does not validate.
 $violations = $node->validate();
 
 if ($violations->count() > 0) {
@@ -311,8 +304,8 @@ else {
 // Find all articles with a specific DOI.
 $query = \Drupal::entityQuery('node')
   ->condition('type', 'article')
-  ->condition('field_output_ids.itemtype', 'doi')
-  ->condition('field_output_ids.itemvalue', '10.1021/acs.joc.3c02691')
+  // The type and the value, in lowercase.
+  ->condition('field_output_ids.urn', 'doi:10.1021/acs.joc.3c02691')
   ->accessCheck(TRUE);
 
 $nids = $query->execute();
@@ -328,8 +321,7 @@ $nodes = \Drupal\node\Entity\Node::loadMultiple($nids);
 function check_identifier_exists($entity_type, $bundle, $field_name, $itemtype, $itemvalue) {
   $query = \Drupal::entityQuery($entity_type)
     ->condition('type', $bundle)
-    ->condition("{$field_name}.itemtype", $itemtype)
-    ->condition("{$field_name}.itemvalue", $itemvalue)
+    ->condition("{$field_name}.urn", strtolower("$itemtype:$itemvalue"))
     ->accessCheck(FALSE);
 
   $ids = $query->execute();
@@ -479,4 +471,4 @@ function my_module_preprocess_node(&$variables) {
 4. **Use Views relationships** to connect entities via shared identifiers
 5. **Expose filters** in Views for user-facing identifier searches
 6. **Use contextual filters** for clean URLs like `/researcher/orcid/0000-0003-4777-5172`
-7. **Choose appropriate formatters** - use "Link" for clickable identifiers, "Label" for compact display
+7. **Choose appropriate formatters** - use "Prefix" for full addresses, "Label" for compact display
