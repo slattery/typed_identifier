@@ -9,6 +9,8 @@ use Drupal\typed_identifier\Attribute\IdentifierType;
 
 /**
  * Provides the IdentifierType plugin manager.
+ *
+ * @method \Drupal\typed_identifier\IdentifierTypeInterface createInstance($plugin_id, array $configuration = [])
  */
 class IdentifierTypePluginManager extends DefaultPluginManager {
 
@@ -36,6 +38,16 @@ class IdentifierTypePluginManager extends DefaultPluginManager {
 
     $this->alterInfo('typed_identifier_identifier_type_info');
     $this->setCacheBackend($cache_backend, 'typed_identifier_identifier_types');
+  }
+
+  /**
+   * Returns the identifier types as options for a form.
+   *
+   * @return array
+   *   The labels, keyed by plugin ID.
+   */
+  public function getOptions(): array {
+    return array_map(fn (array $definition) => $definition['label'], $this->getDefinitions());
   }
 
 }

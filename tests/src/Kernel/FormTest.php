@@ -56,8 +56,22 @@ class FormTest extends TypedIdentifierTestBase {
     $widget = $this->widget([['doi', 'https://doi.org/10.1234/x'], ['generic:arxiv', '1']]);
     $this->assertSame(['doi', '10.1234/x'], [$widget[0]['itemtype']['#default_value'], $widget[0]['itemvalue']['#default_value']]);
     $this->assertSame(['generic:arxiv', '1'], [$widget[1]['itemtype']['#default_value'], $widget[1]['itemvalue']['#default_value']]);
-    $html = (string) $this->container->get('renderer')->renderInIsolation($widget);
-    $this->assertSame(1, substr_count($html, 'Allowed Types: '));
+    // The key is stored as "custom-id-1".
+    $widget = $this->widget([['generic:custom_id_1', '1']]);
+    $this->assertSame('generic:custom_id_1', $widget[0]['itemtype']['#default_value']);
+    $this->assertArrayHasKey('generic:custom_id_1', $widget[0]['itemtype']['#options']);
+  }
+
+  /**
+   * Tests the help text with the allowed types.
+   */
+  public function testWidgetHelp(): void {
+    foreach ([[], [['doi', '10.1234/x']]] as $identifiers) {
+      $widget = $this->widget($identifiers);
+      $html = (string) $this->container->get('renderer')->renderInIsolation($widget);
+      $this->assertSame(1, substr_count($html, 'Allowed Types: '));
+      $this->assertMatchesRegularExpression('/aria-describedby="([^"]+--description)".*id="\1"/s', $html);
+    }
   }
 
   /**

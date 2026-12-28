@@ -2,10 +2,17 @@ services:
   plugin.manager.typed_identifier.identifier_type:
     class: Drupal\typed_identifier\IdentifierTypePluginManager
     parent: default_plugin_manager
+  Drupal\typed_identifier\IdentifierTypePluginManager: '@plugin.manager.typed_identifier.identifier_type'
 
   typed_identifier.parser:
     class: Drupal\typed_identifier\Service\IdentifierTypeParser
     arguments: ['@plugin.manager.typed_identifier.identifier_type']
+  Drupal\typed_identifier\Service\IdentifierTypeParser: '@typed_identifier.parser'
+
+  typed_identifier.field_options:
+    class: Drupal\typed_identifier\Service\TypedIdentifierFieldOptions
+    autowire: true
+  Drupal\typed_identifier\Service\TypedIdentifierFieldOptions: '@typed_identifier.field_options'
 
   typed_identifier.twig_extension:
     class: Drupal\typed_identifier\TwigExtension\TypedIdentifierTwigExtension

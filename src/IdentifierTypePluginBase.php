@@ -51,8 +51,25 @@ abstract class IdentifierTypePluginBase extends PluginBase implements Identifier
       return !empty($value) && is_string($value);
     }
 
-    // Validate against regex.
-    return (bool) preg_match('/' . $regex . '/', $value);
+    // The delimiter is a character that patterns don't contain, so that they
+    // may have slashes.
+    return (bool) preg_match("\x01" . $regex . "\x01", $value);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function normalize(string $value): string {
+    $prefixes = [$this->getPrefix(), str_replace('https://', 'http://', $this->getPrefix())];
+    if (stripos($value, $this->getPluginId() . ':') === 0) {
+      return substr($value, strlen($this->getPluginId()) + 1);
+    }
+    foreach (array_filter($prefixes) as $prefix) {
+      if (str_starts_with($value, $prefix)) {
+        return substr($value, strlen($prefix));
+      }
+    }
+    return $value;
   }
 
   /**

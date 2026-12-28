@@ -58,6 +58,18 @@ interface IdentifierTypeInterface extends PluginInspectionInterface {
   public function validate($value);
 
   /**
+   * Returns the bare identifier for the different ways to enter it.
+   *
+   * @param string $value
+   *   The value as entered: "10.1234/x", "doi:10.1234/x",
+   *   "https://doi.org/10.1234/x" or "http://doi.org/10.1234/x".
+   *
+   * @return string
+   *   The value to validate and store: "10.1234/x".
+   */
+  public function normalize(string $value): string;
+
+  /**
    * Builds a full URL for the identifier.
    *
    * @param string $value

@@ -89,6 +89,7 @@ class FieldItemTest extends TypedIdentifierTestBase {
       'scopus' => ['12345678900', 'x'],
       'upi' => ['0123456789', 'x'],
       'url' => ['https://example.org/a?b=c', 'ftp://example.org'],
+      'urn' => ['urn:nbn:de:101:1-201512094275', 'nbn:de:101'],
     ];
     foreach ($values as $type => [$valid, $invalid]) {
       $this->assertSame([], $this->messages([[$type, $valid]]), $type);
@@ -121,6 +122,78 @@ class FieldItemTest extends TypedIdentifierTestBase {
     $node = $this->createNode('strict', 'First', [['doi', '10.1234/x']]);
     $this->assertCount(0, $node->validate());
     $this->assertSame([$in_bundle], $this->messages([['doi', '10.1234/x']], 'strict'));
+  }
+
+  /**
+   * Tests that different ways to enter an identifier count as the same.
+   */
+  public function testUniquenessOfStoredIdentifier(): void {
+    $this->createField('strict', 'field_strict_ids', ['uniqueness_scope' => 'bundle']);
+    $this->createNode('strict', 'First', [['doi', '10.1234/x'], ['generic:arxiv', '1']]);
+    foreach (['https://doi.org/10.1234/x', 'doi:10.1234/x', '10.1234/X'] as $value) {
+      $this->assertCount(1, $this->messages([['doi', $value]], 'strict'), $value);
+      $this->assertNotSame([], $this->messages([['doi', $value], ['doi', '10.1234/x']]), $value);
+    }
+    // The same value with different custom labels is not a duplicate.
+    $this->assertSame([], $this->messages([['generic:arxiv', '1'], ['generic:custom_id_1', '1']]));
+    $this->assertSame([], $this->messages([['generic:custom_id_1', '1']], 'strict'));
+    $this->assertCount(1, $this->messages([['generic:arxiv', '1']], 'strict'));
+  }
+
+  /**
+   * Tests that an identifier keeps its custom label.
+   */
+  public function testCustomLabelIsKept(): void {
+    $urn = fn ($node): string => $node->get('field_output_ids')->first()->urn;
+    $node = $this->createNode('output', 'Output', [['generic:custom_id_1', 'Ab:1']]);
+    $this->assertSame('generic:custom-id-1:ab:1', $urn($node));
+
+    $node->setTitle('Changed')->save();
+    $node = $this->reload($node);
+    $this->assertSame('generic:custom-id-1:ab:1', $urn($node));
+
+    $node->get('field_output_ids')->first()->set('itemvalue', '2');
+    $node->save();
+    $node = $this->reload($node);
+    $this->assertSame('generic:custom-id-1:2', $urn($node));
+
+    // Copying the values, as for a new translation.
+    $copy = $this->newNode('output', 'Copy');
+    $copy->set('field_output_ids', $node->toArray()['field_output_ids'])->save();
+    $this->assertSame('generic:custom-id-1:2', $urn($this->reload($copy)));
+
+    // Changing only the label, without a new revision.
+    $node->set('field_output_ids', [['itemtype' => 'generic:arxiv', 'itemvalue' => '2']]);
+    $node->setNewRevision(FALSE);
+    $node->save();
+    $node = $this->reload($node);
+    $this->assertSame('generic:arxiv:2', $urn($node));
+
+    // Entering the same identifier in another way is not a change.
+    $same = clone $node;
+    $same->set('field_output_ids', [['itemtype' => 'generic:arxiv', 'itemvalue' => 'generic:2']]);
+    $this->assertTrue($same->get('field_output_ids')->equals($node->get('field_output_ids')));
+
+    // A label that is no longer in the settings.
+    $this->config('field.field.node.output.field_output_ids')
+      ->set('settings.custom_generic_labels', [['key' => 'other', 'label' => 'Other']])
+      ->save();
+    $this->container->get('entity_field.manager')->clearCachedFieldDefinitions();
+    $node = $this->reload($node);
+    $node->save();
+    $this->assertSame('generic:arxiv:2', $urn($this->reload($node)));
+  }
+
+  /**
+   * Tests that a URN is stored completely, and that the parser returns it.
+   */
+  public function testUrn(): void {
+    $this->assertSame(['urn', 'urn:isbn:0-395-36341-X', 'urn:isbn:0-395-36341-x'], $this->store('urn', 'URN:ISBN:0-395-36341-X'));
+    $this->assertSame([], $this->messages([['urn', 'urn:example:a/b?c#d']]));
+    $parser = $this->container->get('typed_identifier.parser');
+    $this->assertSame(['itemtype' => 'urn', 'itemvalue' => 'urn:nbn:de:101'], $parser->parse('urn:nbn:de:101'));
+    // This calls the patterns of all types.
+    $this->assertNull($parser->parse('a b'));
   }
 
 }

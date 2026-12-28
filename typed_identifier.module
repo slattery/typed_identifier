@@ -7,7 +7,6 @@
 
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Template\Attribute;
-use Drupal\Core\Template\AttributeHelper;
 
 /**
  * Implements hook_help().
@@ -33,33 +32,21 @@ function typed_identifier_help($route_name, RouteMatchInterface $route_match) {
 }
 
 /**
- * Implements template_preprocess_field_multiple_value_form().
+ * Implements hook_preprocess_HOOK() for field-multiple-value-form.html.twig.
+ *
+ * Shows the allowed types, which the widget adds to each row, once below the
+ * table, unless the field has its own help text.
  */
-function typed_identifier_preprocess_field_multiple_value_form(&$variables) {
-
-  if (empty($variables['element']['#description']) && isset($variables['table']))
-  {
-    $element = $variables['element'];
-    $rows = $variables['table']['#rows'];
-    //avoiding warnings in the logs
-    if (
-        isset($rows[1])
-        && isset($rows[1]['data'])
-        && isset($rows[1]['data'][1])
-        && isset($rows[1]['data'][1]['data'])
-        && is_array($rows[1]['data'][1])
-        && !empty($rows[1]['data'][1]['data']['itemtype'])
-        && !empty($rows[1]['data'][1]['data']['#description'])
-    )
-    {
-      $description_content = $rows[1]['data'][1]['data']['#description'];
-      $element['#attributes']['aria-describedby'] = $element['#id'] . '--description';
-      $description_id = $element['#attributes']['aria-describedby'];
-      $description_attributes['id'] = $description_id;
-      $variables['description']['attributes'] = new Attribute($description_attributes);
-      $variables['description']['content'] = $description_content;
-      // Add the description's id to the table aria attributes.
-      $variables['table']['#attributes']['aria-describedby'] = $element['#attributes']['aria-describedby'];
-    }
+function typed_identifier_preprocess_field_multiple_value_form(array &$variables): void {
+  $element = $variables['element'];
+  $row = $variables['table']['#rows'][0]['data'][1]['data'] ?? [];
+  if (!empty($element['#description']) || empty($row['#description']) || !isset($row['itemtype'], $row['itemvalue'])) {
+    return;
   }
+  $id = $element['#id'] . '--description';
+  $variables['description'] = [
+    'attributes' => new Attribute(['id' => $id]),
+    'content' => $row['#description'],
+  ];
+  $variables['table']['#attributes']['aria-describedby'] = $id;
 }
