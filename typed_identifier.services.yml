@@ -1,4 +1,8 @@
 services:
+  logger.channel.typed_identifier:
+    parent: logger.channel_base
+    arguments: ['typed_identifier']
+
   plugin.manager.typed_identifier.identifier_type:
     class: Drupal\typed_identifier\IdentifierTypePluginManager
     parent: default_plugin_manager

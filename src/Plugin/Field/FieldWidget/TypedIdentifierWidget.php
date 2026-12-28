@@ -9,6 +9,7 @@ use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\typed_identifier\IdentifierTypePluginManager;
+use Drupal\typed_identifier\Plugin\Field\FieldType\TypedIdentifierItem;
 use Drupal\typed_identifier\Plugin\IdentifierType\GenericIdentifierType;
 
 /**
@@ -103,7 +104,7 @@ class TypedIdentifierWidget extends WidgetBase {
 
     // For a stored generic identifier, the URN has the key of the label.
     $default_itemtype = $item->itemtype ?? '';
-    if ($default_itemtype === 'generic' && preg_match('/^generic:[^:]+(?=:)/', (string) $item->urn, $matches)) {
+    if ($item instanceof TypedIdentifierItem && $default_itemtype === 'generic' && preg_match('/^generic:[^:]+(?=:)/', (string) $item->urn, $matches)) {
       $default_itemtype = $custom_types[$matches[0]] ?? $matches[0];
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\typed_identifier\Kernel;
 
+use Drupal\typed_identifier\Plugin\Field\FieldType\TypedIdentifierItem;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -19,6 +20,7 @@ class FieldItemTest extends TypedIdentifierTestBase {
    */
   protected function store(string $type, string $value): array {
     $item = $this->createNode('output', 'Output', [[$type, $value]])->get('field_output_ids')->first();
+    $this->assertInstanceOf(TypedIdentifierItem::class, $item);
     return [$item->itemtype, $item->itemvalue, (string) $item->urn];
   }
 
@@ -57,7 +59,7 @@ class FieldItemTest extends TypedIdentifierTestBase {
     $this->assertSame(['generic', '1', 'generic:arxiv:1'], $this->store('generic', '1'));
     $this->createField('plain', 'field_plain_ids', ['custom_generic_labels' => []]);
     $node = $this->createNode('plain', 'Plain', [['generic', 'a:b']]);
-    $this->assertSame('generic:a:b', $node->get('field_plain_ids')->first()->urn);
+    $this->assertSame('generic:a:b', $node->get('field_plain_ids')->first()->get('urn')->getValue());
   }
 
   /**
